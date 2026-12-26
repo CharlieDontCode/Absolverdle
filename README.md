@@ -203,7 +203,7 @@ Playwright is optional for running the static-only checks but required for all t
 
 ```bash
 cd worker
-node --test test/          # or: npm test
+node --test test/worker.test.mjs   # or: npm test
 ```
 
 The worker suite uses Node 22's built-in test runner + `node:sqlite` to exercise the D1 schema in memory and a local mock Discord REST API. It covers the server PNG card, daily-answer parity with `static/game.js`, result validation, per-guild status/preferences/sharing/editing/mentions, permission-error replies, slash-command Ed25519 signatures (`/absolverdle channel`, `disable`, `status`, `data-delete`), fallback payloads and scheduled cleanup. `tests/test_static_site.py` additionally covers `static/bot-api.js` helpers and the Group results server panel.

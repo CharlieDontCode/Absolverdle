@@ -269,7 +269,7 @@ message, players and streak.
   `messages`, `user_prefs`.
 - `worker/test/worker.test.mjs` — Node test suite (card PNG, word parity with the
   browser game, API/interaction flows using a local SQLite D1 adapter and a mock
-  Discord REST server). Run `cd worker && node --test test/` (or `npm test`).
+  Discord REST server). Run `cd worker && node --test test/worker.test.mjs   # or: npm test` (or `npm test`).
 - `.github/workflows/deploy-worker.yml` and
   `tools/register_discord_commands.py` — deploy, migrate and register commands.
 

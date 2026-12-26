@@ -79,7 +79,7 @@ jobs:
 
       - name: Run worker tests
         if: steps.config.outputs.configured == 'true'
-        run: node --test test/
+        run: node --test test/worker.test.mjs
 
       - name: Apply D1 migrations
         if: steps.config.outputs.configured == 'true'
