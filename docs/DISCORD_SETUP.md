@@ -252,7 +252,7 @@ message, players and streak.
   instead of remote avatars), and posts or edits **one message per server +
   puzzle + length** in that server's configured channel with the bot token.
   Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
-- No bot token or client secret is in the static site. `DISCORD_BOT_TOKEN` and
+- No bot token or client secret is in the static site. Only `DISCORD_BOT_TOKEN` is a Worker/GitHub Actions secret. The Discord **Public Key** (`DISCORD_PUBLIC_KEY`) and **D1 database ID** are committed in `worker/wrangler.toml` (both are public identifiers, not secrets). `config.js` holds only the public Worker URL (`BOT_API_URL`) and optional install URL (`BOT_INSTALL_URL`).
   `DISCORD_PUBLIC_KEY` live only as Worker/GitHub secrets. `config.js` holds only
   the public Worker URL (`BOT_API_URL`) and optional install URL
   (`BOT_INSTALL_URL`).
@@ -275,35 +275,16 @@ message, players and streak.
 
 #### One-time setup
 
-1. **Developer Portal → Bot**: add/reset the bot token, then store it as GitHub
-   secret `DISCORD_BOT_TOKEN` (never paste it into `config.js`, the repo, or
-   chat). Copy **General Information → Public Key** into secret
-   `DISCORD_PUBLIC_KEY`.
-2. **Installation**: keep Guild Install enabled. The install link needs scopes
-   `bot` + `applications.commands` and permissions **Send Messages, Embed Links,
-   Attach Files** (no Administrator, no privileged intents). When
-   `BOT_INSTALL_URL` is blank the site derives this link from
-   `DISCORD_CLIENT_ID`; set `BOT_INSTALL_URL` only if you use a custom link.
-3. **Cloudflare**: create a D1 database (for example `absolverdle-bot`) and an
-   API token that can deploy Workers and edit D1. In GitHub → Settings → Secrets
-   and variables → Actions add:
-   - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`,
-     `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`; optional `DISCORD_GUILD_ID` for
-     instant command registration in your test server.
-   - Variable: `BOT_PUBLIC_URL`, e.g.
-     `https://absolverdle-bot.<your-subdomain>.workers.dev`.
-4. **Deploy**: run **Actions → Deploy Absolverdle bot → Run workflow** (or push
-   changes under `worker/**`). The workflow runs worker tests, applies D1
-   migrations, uploads the two Worker secrets, deploys with Wrangler, checks
-   `/health`, and registers the `/absolverdle` commands. Global commands can take
-   up to an hour to appear; setting `DISCORD_GUILD_ID` registers them instantly
-   in that server. Without the required secrets the workflow safely skips deploy.
-5. **Interactions Endpoint URL**: in the portal → **General Information**, set
-   `https://<your-worker-url>/interactions`. Discord sends a signed PING which
-   the Worker verifies and answers; slash commands and their replies come through
-   this endpoint (no gateway bot process needed).
-6. **Static config**: put the Worker URL in `config.js` (`BOT_API_URL`) and leave
-   `BOT_INSTALL_URL: ""` unless needed. Commit/push so GitHub Pages updates.
+1. **Developer Portal → Bot**: add/reset the bot token, then store it as GitHub secret `DISCORD_BOT_TOKEN` (never paste it into `config.js`, the repo, or chat). The **General Information → Public Key** is already committed in `worker/wrangler.toml` as `DISCORD_PUBLIC_KEY = "abce770d1f715427eadf324345c34f0de09fa0be2e7a49635388f9fc9b3c4cee"`. If you rotate the key, update that line (or set a Worker secret named `DISCORD_PUBLIC_KEY`, which overrides the committed variable).
+2. **Installation**: keep Guild Install enabled. The install link needs scopes `bot` + `applications.commands` and permissions **Send Messages, Embed Links, Attach Files** (no Administrator, no privileged intents). When `BOT_INSTALL_URL` is blank the site derives this link from `DISCORD_CLIENT_ID`; set `BOT_INSTALL_URL` only if you use a custom link.
+3. **Cloudflare**: the D1 binding is already configured in `worker/wrangler.toml` (`binding = "DB"`, `database_name = "absolverdle-bot"`, `database_id = "7af86daf-b804-44ed-9e79-c16b95c3f80d"`). If your database has a different name, update `database_name` and keep the real `database_id`; migrations always target the `DB` binding. For the GitHub Actions deploy, add these in GitHub → Settings → Secrets and variables → Actions:
+   - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DISCORD_BOT_TOKEN`; optional `DISCORD_GUILD_ID` for instant command registration in your test server.
+   - Variable: `BOT_PUBLIC_URL`, e.g. `https://absolverdle-bot.<your-subdomain>.workers.dev`.
+   - **Using Cloudflare's GitHub connection (Workers Builds) instead?** Set the Worker build root directory to `worker/`, use `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy` as the deploy command, and add `DISCORD_BOT_TOKEN` under the Worker's Variables and Secrets. The GitHub Actions workflow is then optional and safely skips without the Cloudflare secrets.
+4. **Deploy**: run **Actions → Deploy Absolverdle bot → Run workflow** (or push changes under `worker/**`). The workflow runs worker tests, applies D1 migrations to the `DB` binding, uploads only the `DISCORD_BOT_TOKEN` Worker secret, deploys with Wrangler, checks `/health`, and registers the `/absolverdle` commands. Global commands can take up to an hour to appear; setting `DISCORD_GUILD_ID` registers them instantly in that server. Without the three required secrets the workflow safely skips deploy. If you use Workers Builds, run the deploy command above and register commands with `python tools/register_discord_commands.py` (or let the workflow do it once its secrets are present).
+5. **Interactions Endpoint URL**: in the portal → **General Information**, set `https://<your-worker-url>/interactions` (for example `https://absolverdle-bot.<your-subdomain>.workers.dev/interactions`). Discord sends a signed PING which the Worker verifies and answers; slash commands and their replies come through this endpoint (no gateway bot process needed).
+6. **Static config**: put the Worker URL in `config.js` (`BOT_API_URL: "https://absolverdle-bot.<your-subdomain>.workers.dev"`) and leave `BOT_INSTALL_URL: ""` unless needed. Commit/push so GitHub Pages updates.
+
 7. **Use it**: add the bot to a server with the install link, run
    `/absolverdle channel #absolverdle-results` as a server admin, launch the
    Activity from that server, finish today's Daily, and press **Share to this

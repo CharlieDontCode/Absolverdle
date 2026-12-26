@@ -382,6 +382,26 @@ class StaticSiteFilesTests(unittest.TestCase):
         # The bot token is read only from Worker secrets and never appears in the static frontend.
         self.assertIn("env.DISCORD_BOT_TOKEN", worker_js)
 
+    def test_worker_config_has_committed_d1_and_public_key(self):
+        wrangler = (ROOT / "worker" / "wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn('database_id = "7af86daf-b804-44ed-9e79-c16b95c3f80d"', wrangler)
+        self.assertIn(
+            'DISCORD_PUBLIC_KEY = "abce770d1f715427eadf324345c34f0de09fa0be2e7a49635388f9fc9b3c4cee"',
+            wrangler,
+        )
+        self.assertNotIn("REPLACE_WITH_D1_DATABASE_ID", wrangler)
+        workflow = (ROOT / ".github" / "workflows" / "deploy-worker.yml").read_text(encoding="utf-8")
+        for name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "DISCORD_BOT_TOKEN"):
+            self.assertIn(name, workflow)
+        self.assertIn("d1 migrations apply DB --remote", workflow)
+        self.assertNotIn("secret put DISCORD_PUBLIC_KEY", workflow)
+        self.assertNotIn("D1_DATABASE_ID", workflow)
+        docs = (ROOT / "docs" / "DISCORD_SETUP.md").read_text(encoding="utf-8")
+        self.assertIn("wrangler.toml", docs)
+        self.assertIn("Workers Builds", docs)
+        self.assertNotIn("D1_DATABASE_ID", docs)
+        self.assertIn("DISCORD_BOT_TOKEN", docs)
+
     def test_docs_cover_setup_verification_and_group_results(self):
         setup = (ROOT / "docs" / "DISCORD_SETUP.md").read_text(encoding="utf-8")
         for phrase in (

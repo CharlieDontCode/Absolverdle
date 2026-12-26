@@ -1,12 +1,16 @@
-# Absolverdle bot backend — Cloudflare Worker + D1 + daily cron cleanup.
+# Absolverdle bot backend — Cloudflare Worker + D1.
 #
-# Secrets (set with `wrangler secret put` or via GitHub Actions secrets):
-#   DISCORD_BOT_TOKEN   Bot token from the Discord Developer Portal (never commit)
-#   DISCORD_PUBLIC_KEY  Application Public Key (hex) for Ed25519 interaction checks
+# Only ONE secret is needed: DISCORD_BOT_TOKEN (set it with
+# `npx wrangler secret put DISCORD_BOT_TOKEN` or via the deploy workflow).
+# Never commit the bot token.
 #
-# D1: create the database once (`wrangler d1 create absolverdle-bot`), put its id
-# below (or let .github/workflows/deploy-worker.yml replace the placeholder), then
-# apply migrations with `wrangler d1 migrations apply absolverdle-bot --remote`.
+# These are safe to commit:
+# - DISCORD_PUBLIC_KEY: Discord Developer Portal -> General Information -> Public Key.
+#   Used to verify Discord's Ed25519 signatures on /interactions requests.
+# - D1 database_id: Cloudflare dashboard -> Storage & Databases -> D1.
+#
+# Apply database migrations with:
+#   npx wrangler d1 migrations apply DB --remote
 
 name = "absolverdle-bot"
 main = "src/worker.js"
@@ -17,17 +21,16 @@ enabled = true
 
 [vars]
 DISCORD_CLIENT_ID = "1586276836936261735"
+DISCORD_PUBLIC_KEY = "abce770d1f715427eadf324345c34f0de09fa0be2e7a49635388f9fc9b3c4cee"
 DAILY_START_DATE = "2026-12-01"
 ACTIVITY_URL = "https://charliedontcode.github.io/Absolverdle/"
-# Optional: comma-separated extra browser origins allowed to call /api/*.
 ALLOWED_ORIGINS = ""
 
 [[d1_databases]]
 binding = "DB"
 database_name = "absolverdle-bot"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "7af86daf-b804-44ed-9e79-c16b95c3f80d"
 migrations_dir = "migrations"
 
 [triggers]
-# Daily cleanup of results/messages/user prefs older than 365 days (04:17 UTC).
 crons = ["17 4 * * *"]

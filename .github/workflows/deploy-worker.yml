@@ -1,25 +1,29 @@
 name: Deploy Absolverdle bot
 
-# Deploys the Cloudflare Worker + D1 migrations for the per-server Absolverdle
-# bot and registers its /absolverdle slash commands.
+# Deploys the Cloudflare Worker + D1 backend in worker/ and registers the
+# /absolverdle slash commands. It runs on manual dispatch and when files under
+# worker/ change on main. If the required secrets are missing it skips cleanly.
 #
-# Required GitHub repository secrets (Settings -> Secrets and variables -> Actions):
-#   CLOUDFLARE_API_TOKEN   API token with "Edit Cloudflare Workers" + D1 edit permission
-#   CLOUDFLARE_ACCOUNT_ID  Your Cloudflare account ID
-#   D1_DATABASE_ID         ID of the D1 database created for Absolverdle
-#   DISCORD_BOT_TOKEN      Bot token from the Discord Developer Portal (never commit it)
-#   DISCORD_PUBLIC_KEY     Application Public Key (for Ed25519 interaction checks)
+# Required GitHub Actions secrets (Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN  - Cloudflare API token with Workers Scripts:Edit and D1:Edit
+#   CLOUDFLARE_ACCOUNT_ID - Cloudflare account ID
+#   DISCORD_BOT_TOKEN     - Discord Developer Portal -> Bot -> Reset Token
+#
+# Already committed in worker/wrangler.toml (not secrets):
+#   DISCORD_PUBLIC_KEY and the D1 database_id, plus the non-secret [vars].
+#
 # Optional:
-#   DISCORD_GUILD_ID       Register commands instantly in one test server instead of globally
-#   BOT_PUBLIC_URL         e.g. https://absolverdle-bot.<subdomain>.workers.dev — checked after deploy
-#
-# If the Cloudflare secrets are not configured yet, the workflow exits cleanly
-# without deploying so normal static-site pushes are never blocked.
+#   Secret   DISCORD_GUILD_ID - register commands instantly in one test server
+#                               (otherwise global commands can take up to an hour)
+#   Variable BOT_PUBLIC_URL   - Worker URL for the post-deploy /health check and
+#                               printed Interactions Endpoint URL
+#                               (for example https://absolverdle-bot.example.workers.dev)
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - "worker/**"
       - "tools/register_discord_commands.py"
@@ -27,7 +31,10 @@ on:
 
 concurrency:
   group: deploy-absolverdle-bot
-  cancel-in-progress: false
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
@@ -35,10 +42,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-      DISCORD_PUBLIC_KEY: ${{ secrets.DISCORD_PUBLIC_KEY }}
-      DISCORD_CLIENT_ID: "1586276836936261735"
+      DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
       BOT_PUBLIC_URL: ${{ vars.BOT_PUBLIC_URL }}
     defaults:
       run:
@@ -49,50 +54,40 @@ jobs:
 
       - name: Check required secrets
         id: config
-        shell: bash
         run: |
-          missing=()
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID D1_DATABASE_ID DISCORD_BOT_TOKEN DISCORD_PUBLIC_KEY; do
-            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DISCORD_BOT_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              missing="$missing $name"
+            fi
           done
-          if [ "${#missing[@]}" -gt 0 ]; then
+          if [ -n "$missing" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Absolverdle bot not deployed::Missing repository secrets: ${missing[*]}. Add them under Settings → Secrets and variables → Actions, then run this workflow again. See docs/DISCORD_SETUP.md section 4.2."
+            echo "::notice title=Absolverdle bot deploy skipped::Missing GitHub Actions secrets:$missing. Add them under Settings -> Secrets and variables -> Actions. DISCORD_PUBLIC_KEY and the D1 database ID are already committed in worker/wrangler.toml. See docs/DISCORD_SETUP.md section 4.2."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Required secrets are present — deploying the Absolverdle bot."
           fi
 
-      - name: Set up Node.js
+      - name: Set up Node 22
         if: steps.config.outputs.configured == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: worker/package.json
 
       - name: Run worker tests
         if: steps.config.outputs.configured == 'true'
         run: node --test test/
 
-      - name: Point Wrangler at the D1 database
-        if: steps.config.outputs.configured == 'true'
-        shell: bash
-        run: |
-          if ! [[ "$D1_DATABASE_ID" =~ ^[0-9a-fA-F-]{32,36}$ ]]; then
-            echo "::error::D1_DATABASE_ID does not look like a D1 database ID."
-            exit 1
-          fi
-          sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${D1_DATABASE_ID}/" wrangler.toml
-          grep -n "database_id" wrangler.toml
-
       - name: Apply D1 migrations
         if: steps.config.outputs.configured == 'true'
-        run: npx --yes wrangler@4.177.0 d1 migrations apply absolverdle-bot --remote
+        run: npx --yes wrangler@4.177.0 d1 migrations apply DB --remote
 
       - name: Upload Worker secrets
         if: steps.config.outputs.configured == 'true'
-        shell: bash
-        run: |
-          printf '%s' "$DISCORD_BOT_TOKEN" | npx --yes wrangler@4.177.0 secret put DISCORD_BOT_TOKEN
-          printf '%s' "$DISCORD_PUBLIC_KEY" | npx --yes wrangler@4.177.0 secret put DISCORD_PUBLIC_KEY
+        run: printf '%s' "$DISCORD_BOT_TOKEN" | npx --yes wrangler@4.177.0 secret put DISCORD_BOT_TOKEN
 
       - name: Deploy Worker
         if: steps.config.outputs.configured == 'true'
@@ -100,20 +95,21 @@ jobs:
 
       - name: Check deployed health endpoint
         if: steps.config.outputs.configured == 'true' && env.BOT_PUBLIC_URL != ''
-        shell: bash
+        working-directory: .
         run: |
-          for i in $(seq 1 12); do
+          for i in 1 2 3 4 5; do
             if curl -fsS "${BOT_PUBLIC_URL%/}/health" | grep -q '"service":"absolverdle-bot"'; then
               echo "Worker is healthy at ${BOT_PUBLIC_URL%/}/health"
+              echo "Set DISCORD_PUBLIC_KEY endpoint (Interactions Endpoint URL) to ${BOT_PUBLIC_URL%/}/interactions"
               exit 0
             fi
-            sleep 5
+            sleep 4
           done
-          echo "::warning title=Health check pending::Could not reach ${BOT_PUBLIC_URL%/}/health yet. Check the Workers dashboard and set BOT_PUBLIC_URL as a repository variable."
+          echo "::warning title=Worker health check pending::Could not reach ${BOT_PUBLIC_URL%/}/health yet. Open the Cloudflare dashboard to confirm the Worker URL."
 
       - name: Register /absolverdle slash commands
         if: steps.config.outputs.configured == 'true'
-        shell: bash
-        run: python3 ../tools/register_discord_commands.py
+        working-directory: .
         env:
           DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+        run: python3 tools/register_discord_commands.py
