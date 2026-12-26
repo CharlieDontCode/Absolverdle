@@ -177,6 +177,9 @@ class StaticSiteFilesTests(unittest.TestCase):
             "code_verifier: verifier",
             "https://discord.com/api/oauth2/token",
             "DiscordSDK(clientId)",
+            '"rpc.activities.write"',
+            'const RICH_PRESENCE_DETAILS = "Guessing an Absolver word"',
+            "sdk.commands.setActivity({ activity })",
         ):
             self.assertIn(needle, app_js)
         self.assertNotIn("client_secret", app_js.replace("client secret", "").lower())

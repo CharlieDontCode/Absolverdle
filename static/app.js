@@ -244,7 +244,7 @@ async function connectDiscord() {
     response_type: "code",
     state: "",
     prompt: "none",
-    scope: ["identify", "guilds"],
+    scope: ["identify", "guilds", "rpc.activities.write"],
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
@@ -504,6 +504,52 @@ function hintButtonInfo(game) {
   };
 }
 
+/* ---------------------------------------------------------- rich presence */
+
+// Live Discord Rich Presence for the Activity (requires the rpc.activities.write
+// scope). The "Details" line is the constant activity description; "State"
+// reflects the current mode/length so friends can see what is being played.
+const RICH_PRESENCE_DETAILS = "Guessing an Absolver word";
+let presenceTimer = null;
+let presenceLastKey = "";
+
+function buildRichPresence() {
+  const length = currentLength();
+  const mode = state.view.mode || "daily";
+  let stateLine;
+  if (mode === "archive" && state.view.archivePuzzleNo) {
+    stateLine = `Archive #${state.view.archivePuzzleNo} · ${length} letters`;
+  } else if (mode === "free") {
+    stateLine = `Free play · ${length} letters`;
+  } else {
+    stateLine = `Daily #${state.today.puzzleNo ?? "…"} · ${length} letters`;
+  }
+  return { type: 0, details: RICH_PRESENCE_DETAILS, state: stateLine };
+}
+
+async function updateRichPresence() {
+  if (state.mode !== "discord" || !state.sdk || !state.sdk.commands) return;
+  if (typeof state.sdk.commands.setActivity !== "function") return;
+  const activity = buildRichPresence();
+  const key = JSON.stringify(activity);
+  if (key === presenceLastKey) return;
+  try {
+    await state.sdk.commands.setActivity({ activity });
+    presenceLastKey = key;
+  } catch (err) {
+    // Presence is cosmetic: never interrupt the game if Discord rejects the update.
+    console.debug("Rich Presence update skipped:", err);
+  }
+}
+
+function scheduleRichPresenceUpdate() {
+  if (state.mode !== "discord" || !state.sdk) return;
+  window.clearTimeout(presenceTimer);
+  presenceTimer = window.setTimeout(() => {
+    updateRichPresence();
+  }, 350);
+}
+
 /* ------------------------------------------------------------------ render */
 
 function renderAll({ animateRow = null, popCol = null } = {}) {
@@ -517,6 +563,7 @@ function renderAll({ animateRow = null, popCol = null } = {}) {
   renderKeyboard();
   renderSidePanel();
   renderStatsModal();
+  scheduleRichPresenceUpdate();
 }
 
 function renderHeader() {

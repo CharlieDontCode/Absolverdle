@@ -100,8 +100,10 @@ Full steps, portal copy, verification/Discovery details and the group-bot backen
 2. Enable **Guild Install + User Install**; add Redirect URI `https://127.0.0.1`.
 3. Put the numeric Application ID in `config.js` as `DISCORD_CLIENT_ID` and push.
 4. Enable **Activities** and supported platforms; set **URL Mapping** `/` → `charliedontcode.github.io/Absolverdle/` (no `https://`; capital A in `Absolverdle` matters). Keep the default **Launch** Entry Point.
-5. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
+5. **Rich Presence:** live presence is set automatically inside Discord with `setActivity()` (`details: "Guessing an Absolver word"`, dynamic state like `Daily #26 · 5 letters`; scope `rpc.activities.write`). To make the portal's Rich Presence **Visualizer** preview match, set Activity type `Playing`, Details `Guessing an Absolver word`, and State (optional) e.g. `Daily & free puzzles`.
+6. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
 6. For **verification / `✔ APP` badge**: complete the portal's **App Verification** checklist (team owner identity check via Stripe, privacy/ToS URLs, support server, description, art), then use **Discovery → Discovery Status** to enable Discovery. Legal pages: `privacy.html` and `terms.html` (live at `https://charliedontcode.github.io/Absolverdle/privacy.html` and `/terms.html`).
+7. Note the three scopes requested inside the Activity are now `identify`, `guilds` and `rpc.activities.write` (update the privacy page wording if you want it listed there; OAuth consent will show the updated permission prompt).
 
 ### Group results / Play now! / custom image
 
