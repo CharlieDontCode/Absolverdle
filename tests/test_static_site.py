@@ -137,6 +137,11 @@ class StaticSiteFilesTests(unittest.TestCase):
         self.assertNotIn('url("/', css)
         self.assertNotIn("https://", css)
         self.assertNotIn("http://", css)
+        # Phone layouts move the top bar to a fixed bottom bar clear of notches /
+        # Dynamic Island, reserving height plus the home-indicator safe area.
+        self.assertIn("height: calc(52px + env(safe-area-inset-bottom, 0px));", css)
+        self.assertIn("padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));", css)
+        self.assertRegex(css, r"@media \(max-width: 900px\) \{\s*\.topbar \{\s*position: fixed;\s*top: auto;\s*left: 0;\s*right: 0;\s*bottom: 0;")
         for page in ("privacy.html", "terms.html"):
             html = (ROOT / page).read_text(encoding="utf-8")
             self.assertIn('url("./assets/pattern-triangles.webp")', html)
@@ -1095,9 +1100,17 @@ class BrowserTests(unittest.TestCase):
                           const tabs = document.querySelector('.view-tabs').getBoundingClientRect();
                           const brand = document.querySelector('.brand').getBoundingClientRect();
                           const right = document.querySelector('.topbar-right').getBoundingClientRect();
+                          const barEl = document.querySelector('.topbar');
+                          const bar = barEl.getBoundingClientRect();
+                          const barStyle = getComputedStyle(barEl);
+                          const appStyle = getComputedStyle(document.querySelector('#app'));
                           return { iw: innerWidth, ih: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
                             kbBottom: Math.round(kb.bottom), tiles: document.querySelectorAll('.tile').length,
-                            tabsInTopbar: tabs.top >= 0 && tabs.bottom <= 62, tabsGapL: Math.round(tabs.left - brand.right), tabsGapR: Math.round(right.left - tabs.right),
+                            barPosition: barStyle.position, barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom),
+                            barHeight: Math.round(bar.height), barInViewport: bar.left >= -1 && bar.right <= innerWidth + 1,
+                            appPadBottom: Math.round(parseFloat(appStyle.paddingBottom)),
+                            tabsInTopbar: tabs.top >= bar.top - 1 && tabs.bottom <= bar.bottom + 1 && tabs.left >= bar.left - 1 && tabs.right <= bar.right + 1,
+                            tabsGapL: Math.round(tabs.left - brand.right), tabsGapR: Math.round(right.left - tabs.right),
                             htmlTexture: htmlBg.includes('pattern-triangles.webp'), bodyBg: getComputedStyle(document.body).backgroundColor,
                             playVisible: !!document.querySelector('#playPanel') && !document.querySelector('#playPanel').classList.contains('hidden'),
                             statsHidden: document.querySelector('#statsTab').classList.contains('hidden'),
@@ -1107,13 +1120,25 @@ class BrowserTests(unittest.TestCase):
                 m = metrics()
                 self.assertTrue(m["htmlTexture"], m)
                 self.assertEqual(m["bodyBg"], "rgba(0, 0, 0, 0)", m)
+                self.assertTrue(m["barInViewport"], m)
                 self.assertTrue(m["tabsInTopbar"], m)
                 self.assertGreaterEqual(m["tabsGapL"], 0, m)
                 self.assertGreaterEqual(m["tabsGapR"], 0, m)
+                if width <= 900:
+                    # Phones/tablets: the bar is a fixed bottom navigation bar, clear of
+                    # the Dynamic Island at the top, with padding reserved for it.
+                    self.assertEqual(m["barPosition"], "fixed", m)
+                    self.assertLessEqual(abs(m["barBottom"] - height), 1, m)
+                    self.assertGreater(m["barTop"], height * 0.8, m)
+                    self.assertGreaterEqual(m["appPadBottom"], m["barHeight"] - 1, m)
+                    self.assertLessEqual(m["kbBottom"], m["barTop"] + 1, m)
+                else:
+                    self.assertEqual(m["barPosition"], "relative", m)
+                    self.assertLessEqual(abs(m["barTop"]), 1, m)
+                    self.assertLessEqual(m["kbBottom"], m["ih"], m)
                 self.assertTrue(m["playVisible"] and m["statsHidden"], m)
                 self.assertLessEqual(m["sw"], m["iw"], m)
                 self.assertLessEqual(m["sh"], m["ih"] + 1, m)
-                self.assertLessEqual(m["kbBottom"], m["ih"], m)
                 self.assertEqual(m["tiles"], 30)
                 for label in ("5", "6", "Daily", "Archive", "Normal"):
                     self.assertTrue(any(label in text for text in m["modeButtons"]), (label, m["modeButtons"]))
@@ -1125,6 +1150,13 @@ class BrowserTests(unittest.TestCase):
                 self.assertEqual(m6["tiles"], 36)
                 self.assertLessEqual(m6["sw"], m6["iw"], m6)
                 self.assertLessEqual(m6["sh"], m6["ih"] + 1, m6)
+                self.assertTrue(m6["tabsInTopbar"], m6)
+                if width <= 900:
+                    self.assertEqual(m6["barPosition"], "fixed", m6)
+                    self.assertLessEqual(abs(m6["barBottom"] - height), 1, m6)
+                    self.assertLessEqual(m6["kbBottom"], m6["barTop"] + 1, m6)
+                else:
+                    self.assertLessEqual(m6["kbBottom"], m6["ih"], m6)
                 # Archive view (uses compact tile/key sizes at short heights on wider screens).
                 if height <= 700 and width >= 800:
                     page.click("#archiveModeBtn")

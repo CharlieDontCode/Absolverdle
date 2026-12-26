@@ -125,8 +125,8 @@ The site, studio, privacy/terms pages and all the Discord portal images (Cover I
 
 ### Mobile & short-screen compatibility
 
-- Top bar holds the **Play / Stats** tabs between the brand and the action icons; it collapses gracefully from desktop (3-column grid) to phones (flex row, icon-only user chip, optional icons hidden) down to 320 px wide without horizontal overflow.
-- Verified at 1180×760, 1170×600 (Discord-like short Activity), 980×680, 800×600, 768×1024, 390×844, 360×740 and 320×568. On short heights the tiles, keys, gaps and top bar tighten automatically; the game board, actions and keyboard fit without clipping. Stats content scrolls vertically while the triangle background spans the full page.
+- On phones and narrow windows (**≤ 900 px**) the bar docks to the **bottom of the screen** as a navigation bar (BOLV icon, **Play / Stats**, user chip, Group results and Help), leaving the top clear of phone status bars / Dynamic Island cutouts. It reserves space for `env(safe-area-inset-bottom)` so it sits above the home indicator, and `.app` pads itself by the bar height so the board and keyboard are never hidden behind it. On wider screens the bar returns to the top.
+- Verified at 1180×760, 1170×600 (Discord-like short Activity), 980×680, 800×600, 768×1024, 390×844, 360×740 and 320×568. On short heights the tiles, keys, gaps and bar tighten automatically; the game board, actions and keyboard fit without clipping. Stats content scrolls vertically while the triangle background spans the full page.
 - Uses `viewport-fit=cover` and `env(safe-area-inset-*)` padding for notched phones; touch targets are sized for mobile taps.
 - Inside Discord, file-download buttons (**Save image**, **Download card PNG**) are hidden because downloads don’t work in the Activity iframe; Copy result and automatic/webhook sharing still work.
 
