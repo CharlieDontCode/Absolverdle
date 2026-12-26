@@ -1,0 +1,4 @@
+# Local tooling only (word-list workbooks, Google Sheets copy and icon).
+# The Absolverdle site itself is static HTML/CSS/JS and needs no packages to host.
+openpyxl>=3.1
+Pillow>=10

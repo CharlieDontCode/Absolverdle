@@ -1,0 +1,1598 @@
+5 above (1/7) forms=['Above', 'above']
+    A symbol of protection from those Above. Solid metal provides good protection. 
+5 adeal (1/1) forms=['Adeal']
+    Simple functional garnment for the workers of old Adeal, with an apron on the side to wipe off the grease. 
+5 after (4/27) forms=['After', 'after']
+    After the Downfall, the Guides quickly grew in influence.
+    After the Downfall, some of us wanted to completely destroy the city, but Simeon decided against it. 
+    After coming back from the Fold, sometimes Gleam is hard to remove. No connection to the Fold remains in these gloves though.
+5 allow (2/11) forms=['Allow', 'allow']
+    Allow seamless encounters in the world, but close join by invitation or keyword searches.    You can still be invited to join others.
+    Leave other players and close the group to seamless encounters.    Allow joining with invitations and keyword searches.    The World Matchmaking will be set back autom...
+5 altar (2/4) forms=['Altar', 'altar']
+    Go to the Altar.
+    : Activate the Altar
+5 angry (1/2) forms=['Angry', 'angry']
+    Angry
+5 ankle (1/2) forms=['Ankle', 'ankle']
+    Ankle Stamp
+5 anlek (14/14) forms=['Anlek']
+    Anlek's eye Mask
+    when only Anlek was to be believed.
+    ... and Anlek's wrath befell upon them.
+5 apply (1/1) forms=['Apply']
+    Apply
+5 arena (8/8) forms=['Arena']
+    Arena 1
+    Arena 2
+    Arena 3
+5 arman (1/1) forms=['Arman']
+    A rarity in some parts of the world, the dark silk was easily found and collected in the Arman Province. Light but strong, it was often worn  by miners and labourers. 
+5 armor (13/20) forms=['Armor', 'armor']
+    Elbow Armor
+    Cargal Armor
+    Warlord Armor
+5 arnak (3/3) forms=['Arnak']
+    followed by Arnak and Calresh, men started believing them.
+    Arnak, by the sea, was drowned by a wave like we had never seen.
+    The Imperial troops stationned in Arnak, home of the Empire's fleet, wore this cuirass when they headed into battle. 
+5 ashes (1/2) forms=['Ashes', 'ashes']
+    with the godesses of Ashes and Stone by his side.
+5 ataki (1/1) forms=['Ataki']
+    Hello, I'm Ataki.
+5 audio (1/1) forms=['Audio']
+    Audio
+5 avoid (11/27) forms=['Avoid', 'avoid']
+    Avoid
+    Shadow Avoid
+    Avoid low attacks
+5 bands (7/22) forms=['Bands', 'bands']
+    Shabu Guard Bands
+    Uringal Arm Bands
+    Essence Miner Bands
+5 baron (4/4) forms=['Baron']
+    Fang Li Baron Vest
+    Fang Li Baron Boots
+    Fang Li Baron Pants
+5 basic (6/9) forms=['Basic', 'basic']
+    Basic trousers, with a tight weave to resist the grip of thorns. 
+    Basic linen tunic. Keeps its wearer cool in summer, and warm in winter. 
+    Basic wooden reinforcement, leaving the left side of the body unhindered. 
+5 basin (1/1) forms=['Basin']
+    Basin
+5 beast (1/3) forms=['Beast', 'beast']
+    Horned Beast Mask
+5 black (1/1) forms=['Black']
+    Black
+5 blade (1/6) forms=['Blade', 'blade']
+    Gleam Blade Sword
+5 blink (1/4) forms=['Blink', 'blink']
+    Blink Punch
+5 block (3/3) forms=['Block']
+    Text Block
+    Text Block\ntest
+    Text Block  asdasd sad asd asd asd asd  asdasd asd asd asd
+5 blond (1/3) forms=['Blond', 'blond']
+    Blond
+5 blunt (2/8) forms=['Blunt', 'blunt']
+    Blunt
+    The total damage of an attack with a weapon is split between Blunt and Cut Damage. Cut Damage chips Health even through Guard.
+5 boats (1/1) forms=['Boats']
+    Boats
+5 boken (1/1) forms=['Boken']
+    Boken
+5 bonus (3/7) forms=['Bonus', 'bonus']
+    Dmg Bonus
+    Damage Bonus
+    Weapons give different Damage Bonus depending on the attack's Combat Style.
+5 boots (18/31) forms=['Boots', 'boots']
+    Shaman Boots
+    Cavalry Boots
+    Ceremonial Boots
+5 bound (1/3) forms=['Bound', 'bound']
+    Linen trousers of simple fabric. Bound at the calves to traverse the flooded marshes of Towerpoint.
+5 boxes (1/2) forms=['Boxes', 'boxes']
+    Hurt Boxes 1
+5 braid (1/1) forms=['Braid']
+    Long Braid
+5 break (1/19) forms=['Break', 'break']
+    Stop charging attacks  Strong impact on guard  Break Kahlt's Absorb ability
+5 brown (1/3) forms=['Brown', 'brown']
+    Brown
+5 brush (1/1) forms=['Brush']
+    Brush cut
+5 build (1/5) forms=['Build', 'build']
+    Build Description
+5 burnt (1/1) forms=['Burnt']
+    Burnt wood, with a strange glow coming from inside. Some say the light is the spirit of the dead, others say it is just Essence shining. 
+5 cairn (1/1) forms=['Cairn']
+    : Open Cairn
+5 caves (1/4) forms=['Caves', 'caves']
+    Arcell has left the Caves, and is now in the Fold.
+5 chagi (1/1) forms=['Chagi']
+    Dwit Chagi
+5 chain (3/8) forms=['Chain', 'chain']
+    Tear Chain Belt
+    Orate Keeper Chain
+    Chain 5 attacks in the right timing
+5 chest (7/15) forms=['Chest', 'chest']
+    Chest:
+    Chest Stab
+    Tear Chest Plate
+5 chief (20/20) forms=['Chief']
+    Tear Chief Fur
+    Tear Chief Belt
+    Tear Chief Mask
+5 claim (2/3) forms=['Claim', 'claim']
+    Claim Rewards
+    Claim previous Rewards
+5 clear (4/5) forms=['Clear', 'clear']
+    Clear
+    Clear Keyword
+    Clear the room
+5 cloak (9/16) forms=['Cloak', 'cloak']
+    Gleam Cloak
+    Shaman Cloak
+    Absolver Cloak
+5 close (1/9) forms=['Close', 'close']
+    Close
+5 cloth (1/16) forms=['Cloth', 'cloth']
+    Cloth and chains. Words of knowledge could be hidden inside.
+5 coins (2/2) forms=['Coins']
+    Rift Coins
+    Improved versions of the Rift Coins, Rift Disks were developed by the Adalian channelists in the research chambers of the Imperial Library.     They have the same esse...
+5 color (2/6) forms=['Color', 'color']
+    Color
+    Hair Color
+5 cotta (1/1) forms=['Cotta']
+    Terra Cotta Mask
+5 could (17/31) forms=['Could', 'could']
+    Could not start coop
+    Could not start game
+    Could not join session
+5 cover (2/4) forms=['Cover', 'cover']
+    Uringal Chest Cover
+    Oratian Farmer Cover
+5 crane (1/1) forms=['Crane']
+    Drunk Crane
+5 cross (2/2) forms=['Cross']
+    Fast Cross
+    Cross Punch
+5 dance (3/3) forms=['Dance']
+    Mia Dance
+    Happy Dance
+    Tearan Dance
+5 death (1/5) forms=['Death', 'death']
+    Death
+5 debug (1/1) forms=['Debug']
+    Debug
+5 decks (3/4) forms=['Decks', 'decks']
+    Decks
+    Combat Decks
+    Meditation allows you to spend attribute points, edit your Combat Decks, change your Combat Style and check your Attack Learning status.
+5 depth (3/6) forms=['Depth', 'depth']
+    Depth
+    No Depth Selected
+    Layout template at index '{LayoutIndex}' and Depth '{DepthIndex}' for max depth '{MaxDepth}' is null
+5 devil (1/2) forms=['Devil', 'devil']
+    Devil Mask
+5 disks (3/6) forms=['Disks', 'disks']
+    Rift Disks
+    You received {fragments} Fragments, {riftdisks} new Rift Disks and {cristals} Crystals.
+    Improved versions of the Rift Coins, Rift Disks were developed by the Adalian channelists in the research chambers of the Imperial Library.     They have the same esse...
+5 dodge (2/4) forms=['Dodge', 'dodge']
+    Dodge
+    Dodge an attack just before being hit. Side dodges work well on thrust and vertical attacks.
+5 doesn (2/3) forms=['Doesn', 'doesn']
+    Doesn't open from this side
+    Usually worn with a jacket, it walks a hot line between amusing and strange. Doesn't grant any special abilities - besides making your enemy feel uneasy.
+5 donze (1/1) forms=['Donze']
+    A lone warrior used to wear this ages ago in the barren landscapes of the Donze valley, long before her namesake became legend.
+5 doors (1/4) forms=['Doors', 'doors']
+    Unlock Doors (J)
+5 dried (1/2) forms=['Dried', 'dried']
+    Dried Essence Shard
+5 drops (1/1) forms=['Drops']
+    Live Drops Mask
+5 drunk (3/3) forms=['Drunk']
+    Drunk
+    Drunk Crane
+    Drunk Stomp
+5 dummy (1/1) forms=['Dummy']
+    Dummy War-Gloves
+5 earth (1/4) forms=['Earth', 'earth']
+    The Earth has a balance, it must be respected…
+5 elbow (27/36) forms=['Elbow', 'elbow']
+    Elbow
+    Fast Elbow
+    Spin Elbow
+5 elite (5/5) forms=['Elite']
+    Elite Scout Belt
+    Elite Scout Gloves
+    Elite Scout Plates
+5 emote (1/1) forms=['Emote']
+    Emote
+5 empty (2/2) forms=['Empty']
+    Empty
+    Empty name
+5 ended (2/5) forms=['Ended', 'ended']
+    Season Ended
+    Season Ended!
+5 enemy (2/13) forms=['Enemy', 'enemy']
+    Enemy:
+    Enemy Team
+5 enter (5/8) forms=['Enter', 'enter']
+    Enter a name
+    Enter Password
+    Your Combat Deck has 4 stances.  Each starts with different attacks.    Enter each stance once.
+5 equip (4/5) forms=['Equip', 'equip']
+    Equip
+    Equip All
+    Equip all School rewards to represent your School in 1v1 Combat Trials.
+5 error (1/2) forms=['Error', 'error']
+    Error
+5 extra (1/3) forms=['Extra', 'extra']
+    Extra Time !
+5 faith (1/4) forms=['Faith', 'faith']
+    Faith
+5 fancy (1/1) forms=['Fancy']
+    Fancy
+5 feint (1/3) forms=['Feint', 'feint']
+    Feint
+5 fetch (1/1) forms=['Fetch']
+    Fetch Player Infos Failed
+5 fifth (1/1) forms=['Fifth']
+    Fifth Marked One
+5 fight (5/10) forms=['Fight', 'fight']
+    Fight
+    Fight List
+    Stop Fight
+5 finak (1/1) forms=['Finak']
+    These boots are filled with warm wool, and decorated with cut feathers of the rare Finak bird. Must have belonged to a rich Uringal. 
+5 first (4/15) forms=['First', 'first']
+    First Marked One
+    A rarer version of the First Mask, seems to be made of alabaster. 
+    Created by the Lead Lord in his First Chamber, it is actually made of copper. Heavy or not, when you wear it you can dodge, but you still can't roll.
+5 floor (7/7) forms=['Floor']
+    Floor 0
+    Floor 1
+    Floor 2
+5 flute (1/1) forms=['Flute']
+    Spinning Flute Swing
+5 foggy (1/1) forms=['Foggy']
+    Foggy Glass Mask
+5 front (9/15) forms=['Front', 'front']
+    Front Kick
+    Front Stab
+    Front Sweep
+5 gates (1/2) forms=['Gates', 'gates']
+    Gates
+5 given (4/11) forms=['Given', 'given']
+    Solid fabric with ample cut. Given to Prospect arriving in Adal in rags.  
+    Simple nomad cloth, light and sturdy. Given at Towerpoint to those who come in rags. 
+    Basic armband of raw cotton woven in southern Ripa. Given to Prospects arriving at Towerpoint. 
+5 gives (2/3) forms=['Gives', 'gives']
+    Allowing users to heal themselves.    Gives 150 Health Points over time: Health Points are gained faster if player inflicts damages.
+    Allows users to heal themselves.    Gives 100 Health Points over time.  Player can get extra Health Points by inflicting damage.  Last 10s.
+5 glass (2/3) forms=['Glass', 'glass']
+    Foggy Glass Mask
+    Adalian craftsmen had mastered the Kalos method, mixing Essence and Glass to create mesmerizing effects. This one was inspired by the descriptions of the visions provo...
+5 gleam (29/29) forms=['Gleam']
+    Gleam
+    Gleam:
+    Gleam left
+5 gokai (1/1) forms=['Gokai']
+    Gokai Slash
+5 great (2/8) forms=['Great', 'great']
+    Long before the birth of the Empire, nomadic tribes used to wander in the Great Desert beyond Ripa. Their medecine men used to wear such masks.
+    Long before the birth of the Empire, nomadic tribes used to wander in the Great Desert beyond Ripa. Their medecine women used to wear such masks.
+5 greet (1/1) forms=['Greet']
+    Greet
+5 group (4/16) forms=['Group', 'group']
+    Coop Group
+    Group Creation
+    Stop Group Creation
+5 guard (22/29) forms=['Guard', 'guard']
+    Guard
+    Shabu Guard Belt
+    Shabu Guard Mask
+5 guide (33/33) forms=['Guide']
+    Guide Scholar Mask
+    Guide Witness Mask
+    Guide Witness Robe
+5 guild (1/1) forms=['Guild']
+    Fiercely independant, the Karshiri remained autonomous even after the Adal Wars upon which the Empire was founded. They had close links with many provinces though, and...
+5 hands (2/9) forms=['Hands', 'hands']
+    Bare-Hands
+    Bare-Hands Deck
+5 happy (1/2) forms=['Happy', 'happy']
+    Happy Dance
+5 heals (1/1) forms=['Heals']
+    Heals yourself and your team
+5 heavy (5/27) forms=['Heavy', 'heavy']
+    Heavy
+    Heavy protection only worn by the strongest in the Tear. The beaten iron often bears the symbol of the Tear Clan of its wearer. 
+    Heavy fabric with a slim cut, resistant enough to allow endless crawling in thin shafts, and tight to avoid getting snagged on sharp rocks. 
+5 hello (3/3) forms=['Hello']
+    Hello
+    Hello, I'm Ataki.
+    Hello gsdfsdfs dfsdsdf sdfs df sd
+5 holds (1/2) forms=['Holds', 'holds']
+    Thin wood pieces bound together. Holds the ankle tight. 
+5 holes (1/3) forms=['Holes', 'holes']
+    Holes
+5 horse (1/1) forms=['Horse']
+    Horse Kick
+5 hosts (1/1) forms=['Hosts']
+    Find Hosts
+5 house (1/3) forms=['House', 'house']
+    Boss Forest Bird House Progression
+5 iktar (2/2) forms=['Iktar']
+    From the Fold, an Etheran called Iktar contacts Absolvers: his sibling Arcell is spreading Gleam, and could break the barrier containing the Fold. Reach the Extraction...
+    From the Fold, an Etheran called Iktar contacts Absolvers: his sibling Arcell is spreading Gleam, and could break the barrier containing the Fold. Find a path to the F...
+5 index (1/5) forms=['Index', 'index']
+    Level '{Level}' not found at index '{Index}'
+5 infos (4/4) forms=['Infos']
+    Get Member Infos Failed
+    Get School Infos Failed
+    Fetch Player Infos Failed
+5 inner (1/3) forms=['Inner', 'inner']
+    Inner Wave
+5 input (10/10) forms=['Input']
+    Input
+    Input Left, Right or Down for a Left, Right or Backstep Avoid.
+    Input Up to launch a Charged Attack. Input Left, Right or Down for a Strafing Attack.
+5 intro (1/1) forms=['Intro']
+    Intro
+5 items (1/6) forms=['Items', 'items']
+    Items / Weapon
+5 ivory (1/3) forms=['Ivory', 'ivory']
+    Ivory and gold, only worn by high-ranking Absolvers. The intricate patterns represent phrases of Simeon's teachings. 
+5 kahlt (8/8) forms=['Kahlt']
+    Kahlt Method
+    Kahlt Default
+    Combat style: Kahlt Method  Special ability: Absorb
+5 kalos (2/2) forms=['Kalos']
+    Kalos Mask
+    Adalian craftsmen had mastered the Kalos method, mixing Essence and Glass to create mesmerizing effects. This one was inspired by the descriptions of the visions provo...
+5 keeps (1/2) forms=['Keeps', 'keeps']
+    Basic linen tunic. Keeps its wearer cool in summer, and warm in winter. 
+5 kills (1/1) forms=['Kills']
+    Kills
+5 kizza (1/1) forms=['Kizza']
+    This mask belonged to Kizza, an infamous Ripan assassin who disappeared and is rumored to have become a high-ranking Absolver. It features golden beads on the side of ...
+5 knife (1/1) forms=['Knife']
+    Knife Hand Strike
+5 knock (2/3) forms=['Knock', 'knock']
+    Temple Knock
+    Rush Shoulder Knock Light
+5 known (1/4) forms=['Known', 'known']
+    Known Attacks
+5 large (4/12) forms=['Large', 'large']
+    Large Bun
+    Large pants covered by a piece of triangular cloth, extending all the way to the back. 
+    Large leather belt, similar to those used by Motherland tribes. It would take large teeth and powerful jaws to bite through. 
+5 laugh (1/1) forms=['Laugh']
+    Laugh
+5 learn (1/7) forms=['Learn', 'learn']
+    Loosen up! Learn to Stagger, and you'll stumble your way to victory ! 
+5 leave (6/13) forms=['Leave', 'leave']
+    Leave
+    Leave School
+    Leave School Failed
+5 level (25/33) forms=['Level', 'level']
+    Level
+    Level Up
+    Level {i}
+5 light (13/27) forms=['Light', 'light']
+    Light
+    Light blond
+    Light brown
+5 limbo (1/1) forms=['Limbo']
+    Limbo Thrust
+5 linen (3/11) forms=['Linen', 'linen']
+    Desert Linen Duster
+    Double Linen Armbands
+    Linen trousers of simple fabric. Bound at the calves to traverse the flooded marshes of Towerpoint.
+5 liver (1/1) forms=['Liver']
+    Liver Knee
+5 lives (1/2) forms=['Lives', 'lives']
+    Lives
+5 logal (2/2) forms=['Logal']
+    Long before the 27th Logal unified the southern provinces to create the Adal Empire,
+    Worn by men and women of the Oratian aristocracy. Fashioned after the Logal's favorite bird. 
+5 looks (2/4) forms=['Looks', 'looks']
+    Looks impressive, but the metal melted in Tearan forges is quite brittle, and can break sooner than expected.
+    Looks similar to lamps which became popular during the high times of the Adal Empire, often used to ease children into sleep. It was enchanted as a mask a while ago.
+5 loose (3/5) forms=['Loose', 'loose']
+    Loose Bun
+    Loose threads hang from this belt, each one representing an enemy killed. Those could behuman, but also large beasts. 
+    Loose pieces of fabric on the back and front of these pants were changed regularly, worn by the hide of beast and saddle. 
+5 lords (2/2) forms=['Lords']
+    This sleeveless top with an intricate pattern is typical of Ripan Lords, used both on their clothing, and as decoration in their desert palaces. Some Lords seem to hav...
+5 lorem (1/1) forms=['Lorem']
+    Lorem ipsum dolor sit amet, consectetuer adipiscing elit, sed diam 
+5 lower (3/6) forms=['Lower', 'lower']
+    Lower Door
+    Lower Tier Reward
+    Tower Lower Progression
+5 marek (2/2) forms=['Marek']
+    Hand of Marek
+    Probably inspired by the Tearan legend of Marek, a gigantic hand hugging the face of the bearer. Or is it suffocating it ? 
+5 masks (2/10) forms=['Masks', 'masks']
+    Masks
+    some Etherans helped them to create Absolver Masks and Altars.
+5 match (7/12) forms=['Match', 'match']
+    Match Done
+    Private Match
+    refused Match
+5 maybe (3/6) forms=['Maybe', 'maybe']
+    Who knows ? Maybe you'll be more interesting than the others
+    Maybe some day you'll take it off... in the meantime, do you want to learn the Stagger ? 
+    Someone has engraved labyrinthic patterns on an original Prospect Mask. Maybe to reward those who had faith early ? 
+5 mercy (1/1) forms=['Mercy']
+    Mercy!
+5 mesca (3/3) forms=['Mesca']
+    Find and defeat Jinn Mesca
+    If you progress enough, Jinn Mesca will appear somewhere, far from here.
+    Actually no. You're not my favorite. Jinn Mesca is. You're my second favorite ! 
+5 metal (10/44) forms=['Metal', 'metal']
+    Metal Roar Mask
+    Metal Teeth Mask
+    Metal Elbow Armor
+5 miner (9/10) forms=['Miner', 'miner']
+    Essence Miner Belt
+    Essence Miner Cape
+    Essence Miner Bands
+5 mines (3/16) forms=['Mines', 'mines']
+    Adalian Mines
+    An old torn cape, similar to those worn by the Foremen of the Imperial Mines. 
+    Supervising foremen in the Imperial Mines, Essence Masters wore bright colors in contrast to the miners' bleached outfits. The colorful patterns seem to have been insp...
+5 mixer (1/3) forms=['Mixer', 'mixer']
+    Mixer Interactions
+5 mouse (4/4) forms=['Mouse']
+    Mouse4
+    Mouse5
+    Mouse: Ability Sensitivity
+5 music (1/4) forms=['Music', 'music']
+    Music Volume
+5 nekro (1/1) forms=['Nekro']
+    Before the Downfall, the Nekro drug was initially used by Essence miners to stay awake during their long shifts. It was soon peddled in the streets of Raslan by gangs ...
+5 night (1/7) forms=['Night', 'night']
+    Night Owl Mask
+5 noble (6/8) forms=['Noble', 'noble']
+    Fang Li Noble Cape
+    Fang Li Noble Vest
+    Fang Li Noble Pants
+5 nomad (7/8) forms=['Nomad', 'nomad']
+    Karshi Nomad Belt
+    Karshi Nomad Boots
+    Karshi Nomad Cloak
+5 north (2/2) forms=['North']
+    North side
+    Plates of Ripali steel, one of the hardest alloys North of Uring. May be heavy on the shoulders, but protect against all types of blows and can save a life in combat.
+5 oaken (1/1) forms=['Oaken']
+    Oaken Shoulder Armor
+5 often (1/33) forms=['Often', 'often']
+    Strong and solid leather worn close to the skin. Often favored by Newforest hunters. 
+5 older (1/3) forms=['Older', 'older']
+    Older Risryn Mask
+5 orate (32/32) forms=['Orate']
+    Orate
+    Orate Chief Tunic
+    Orate Keeper Belt
+5 other (1/19) forms=['Other', 'other']
+    Other
+5 pants (16/23) forms=['Pants', 'pants']
+    Shaman Pants
+    Tribal Pants
+    Worker's Pants
+5 paper (2/3) forms=['Paper', 'paper']
+    Paper
+    Paper scrolls were often tied to the dancer's crowns, but never all around the face. This variant must have been created specifically for the Prospect Ceremony.
+5 parry (15/19) forms=['Parry', 'parry']
+    Parry
+    Parry Shove
+    Parry Slash
+5 paste (1/1) forms=['Paste']
+    Paste
+5 piece (1/14) forms=['Piece', 'piece']
+    Scout Chest Piece
+5 pikes (1/1) forms=['Pikes']
+    Hard Tearan steel. Pikes on all sides. You don't want to get hit by these War Gloves. 
+5 plank (1/1) forms=['Plank']
+    Side Plank
+5 plate (1/5) forms=['Plate', 'plate']
+    Tear Chest Plate
+5 point (1/5) forms=['Point', 'point']
+    Needle Point
+5 poser (1/1) forms=['Poser']
+    Poser
+5 pouch (1/1) forms=['Pouch']
+    Essence Prospector Pouch Belt
+5 power (6/22) forms=['Power', 'power']
+    Power
+    Power1
+    Power2
+5 press (11/13) forms=['Press', 'press']
+    Press
+    Press A to climb up
+    Press A to climb down
+5 prime (1/2) forms=['Prime', 'prime']
+    Prime Disciple of the Golden Bottle
+5 punch (17/18) forms=['Punch', 'punch']
+    Gut Punch
+    Jab Punch
+    Fast Punch
+5 quite (1/15) forms=['Quite', 'quite']
+    Quite simple in contrast with the rest of the Ripan Warrior's attire, these shoes have thin soles, to feel the ground better and adapt to the terrain.
+5 range (1/1) forms=['Range']
+    Range
+5 ranks (1/2) forms=['Ranks', 'ranks']
+    School Challenge: Your Ranks
+5 ratio (1/1) forms=['Ratio']
+    Weight Ratio
+5 reach (5/12) forms=['Reach', 'reach']
+    Can't Reach Online Services
+    Beyond the Gleam barrier lies the entrance to the Fold. Reach the Folded Tower to defeat Arcell and maintain the Fold's containment.
+    The path to the Cave Temples is now open. Reach the cavern of the First Light to defeat Arcell's Corrupted Scholar - and discover the truth behind the Empire's downfall.
+5 ready (1/9) forms=['Ready', 'ready']
+    Ready
+5 recap (1/1) forms=['Recap']
+    School Challenge: School Recap
+5 reset (2/2) forms=['Reset']
+    Reset
+    Reset Stats
+5 retry (2/2) forms=['Retry']
+    Retry
+    Retry ?
+5 rider (1/1) forms=['Rider']
+    Uring Rider Elbow Pad
+5 rifts (1/1) forms=['Rifts']
+    Rifts
+5 right (17/36) forms=['Right', 'right']
+    Right
+    Top Right
+    Move Right
+5 ripan (33/33) forms=['Ripan']
+    Ripan Lord Top
+    Ripan Lord Scarf
+    Ripan Assassin Mask
+5 river (2/2) forms=['River']
+    River Gladius
+    Similar to River Gladius sword, but the blade infused with lazul, a blue pigment found in Karshi. 
+5 rooms (2/2) forms=['Rooms']
+    Simple  Rooms
+    Complex  Rooms
+5 roots (2/3) forms=['Roots', 'roots']
+    Roots Mask
+    Roots sides
+5 round (1/3) forms=['Round', 'round']
+    Round
+5 rules (1/1) forms=['Rules']
+    Rules
+5 scarf (3/6) forms=['Scarf', 'scarf']
+    Oratian Scarf 
+    Ripan Lord Scarf
+    Guide Witness Scarf
+5 score (14/16) forms=['Score', 'score']
+    Score
+    Score:
+    Own Score
+5 scout (7/7) forms=['Scout']
+    Ripa Scout Belt
+    Elite Scout Belt
+    Scout Chest Piece
+5 seems (3/21) forms=['Seems', 'seems']
+    Seems charming and innocent at first, but don't stare at it for too long, or you risk losing yourself in this twisted gaze.
+    Whoever crafted this mask, it seems to be inspired by Adalian shapes. Seems to be an abstract representation of a wild stag's snout. 
+    Made of delicate porcelain, it's features are almost life-like. Seems puzzled by an age-old dilemma: should one always follow the instructions of one's creator ?
+5 seven (1/1) forms=['Seven']
+    Seven Star Thrust
+5 shabu (14/14) forms=['Shabu']
+    Shabu Guard Belt
+    Shabu Guard Mask
+    Shabu Guard Vest
+5 shake (1/1) forms=['Shake']
+    Camera Shake
+5 shapu (1/1) forms=['Shapu']
+    Shapu Furiko
+5 shard (5/8) forms=['Shard', 'shard']
+    Shard
+    Shard Cost
+    Shard cost
+5 sharp (2/8) forms=['Sharp', 'sharp']
+    Sharp Impact
+    Reverse Sharp Slash
+5 shawl (2/4) forms=['Shawl', 'shawl']
+    Forest Caller Shawl
+    Guide Scholar Shawl
+5 shift (2/3) forms=['Shift', 'shift']
+    L Shift
+    R Shift
+5 shirt (11/17) forms=['Shirt', 'shirt']
+    Towerpoint Shirt
+    Tear Tyrant Shirt
+    Ripa Warrior Shirt
+5 shoes (17/23) forms=['Shoes', 'shoes']
+    Shoes
+    Silan Shoes
+    Prospect Shoes
+5 short (3/7) forms=['Short', 'short']
+    Short
+    Short Dreads
+    Short trousers worn above boots. Bands of colored fabric are distinctive of the different Ripan tribes.
+5 shove (1/1) forms=['Shove']
+    Parry Shove
+5 silan (8/8) forms=['Silan']
+    Silan Belt
+    Silan Mask
+    Silan Shoes
+5 silly (1/2) forms=['Silly', 'silly']
+    Silly Face Mask
+5 since (2/5) forms=['Since', 'since']
+    Since the first contact with the Adalian,
+    Since the rise of the Absolvers, Guide Lieutenants don't participate in armed conflicts any longer, but they have kept pieces of their armor as symbols of their martia...
+5 sixth (1/1) forms=['Sixth']
+    Sixth Marked One
+5 slash (44/44) forms=['Slash']
+    Up Slash
+    Arc Slash
+    Dash Slash
+5 smash (1/1) forms=['Smash']
+    Drunken Smash
+5 soles (1/4) forms=['Soles', 'soles']
+    Towerpoint attire, given to high ranking Absolvers. Soles are hard but silent.
+5 solid (3/14) forms=['Solid', 'solid']
+    Solid fabric with ample cut. Given to Prospect arriving in Adal in rags.  
+    A symbol of protection from those Above. Solid metal provides good protection. 
+    Solid leather covering the hands and wrists, while leaving fingers free. Appreciated by Ripan bowmen during hunting parties. 
+5 sorry (2/2) forms=['Sorry']
+    Sorry!
+    If you have issues connecting to servers, please contact {0}, ideally with a screenshot of the error code. Sorry for the trouble!
+5 sound (1/3) forms=['Sound', 'sound']
+    Sound effects Volume
+5 south (1/1) forms=['South']
+    Metal plates protecting elbows from falls in the rocky slopes of South Ripa, where wild deer are hunted all year round. 
+5 speed (3/4) forms=['Speed', 'speed']
+    Speed
+    Camera Speed
+    Mobility impacts Movement Speed and Stamina. Attacks can deal more damage with a better Mobility.
+5 spend (1/4) forms=['Spend', 'spend']
+    Spend
+5 spike (4/5) forms=['Spike', 'spike']
+    Ducking Spike
+    Double Spike Kick
+    Forest Spike Mask
+5 spoon (1/1) forms=['Spoon']
+    Spoon Slash
+5 squat (1/1) forms=['Squat']
+    Squat
+5 stamp (1/1) forms=['Stamp']
+    Ankle Stamp
+5 stand (1/4) forms=['Stand', 'stand']
+    Stand by
+5 start (2/8) forms=['Start', 'start']
+    Start up
+    Start in 
+5 stats (2/2) forms=['Stats']
+    Reset Stats
+    ---Stats----
+5 still (4/12) forms=['Still', 'still']
+    Still a Prospect. But you fold well
+    Still in good shape, though it seems to have been worn by many. 
+    Sturdy leather belt, made from the hide of the Gramal mountain goats. Still has a strong animal odour, must have been created recently.
+5 stomp (1/1) forms=['Stomp']
+    Drunk Stomp
+5 stone (3/8) forms=['Stone', 'stone']
+    Heal Stone
+    with the godesses of Ashes and Stone by his side.
+    Only then will the Stone Gate of the Imperial Tower open. 
+5 store (1/2) forms=['Store', 'store']
+    Store
+5 straw (1/3) forms=['Straw', 'straw']
+    Straw and leather piece, protecting the right elbow.
+5 style (20/31) forms=['Style', 'style']
+    Style
+    Combat Style
+    Faejin Style
+5 swamp (1/1) forms=['Swamp']
+    Forest Swamp Progression
+5 sweep (1/1) forms=['Sweep']
+    Front Sweep
+5 swell (1/1) forms=['Swell']
+    Ground Swell Slash
+5 swing (2/2) forms=['Swing']
+    Light Swing Slash
+    Spinning Flute Swing
+5 swirl (1/1) forms=['Swirl']
+    Swirl Slash
+5 sword (24/40) forms=['Sword', 'sword']
+    Sword
+    Sword Deck
+    Arcell Sword
+5 taiju (2/2) forms=['Taiju']
+    Taiju back dash
+    Taiju front dash
+5 talem (2/2) forms=['Talem']
+    Mask of Talem
+    I am Talem. I will try to help you as you progress, but if you lose yourself to the Fold, I won't be able to save you...
+5 tears (1/1) forms=['Tears']
+    Tears flowing down on a golden forehead. Cutting attacks seem somehow deflected by it. 
+5 teeth (1/3) forms=['Teeth', 'teeth']
+    Metal Teeth Mask
+5 terra (1/1) forms=['Terra']
+    Terra Cotta Mask
+5 thank (2/2) forms=['Thank']
+    Thank you for participating!
+    Thank Anlek we now control the Essence...
+5 their (8/118) forms=['Their', 'their']
+    Their gear will be usually be worn and torn.
+    Their leader was called Simeon, and although he was prone to mystical fits,
+    Long before the birth of the Empire, nomadic tribes used to wander in the Great Desert beyond Ripa. Their medecine men used to wear such masks.
+5 there (2/7) forms=['There', 'there']
+    There were a few hundred, and didn't seem to wield any real power.
+    There, you will find others like you, determined to becoming Absolvers.
+5 these (16/63) forms=['These', 'these']
+    These elements were updated.
+    These elements will be updated
+    These ones broke almost instantly
+5 thick (3/16) forms=['Thick', 'thick']
+    Thick
+    Thick durable fibre, with an assymetrical cut that leaves the left arm uncovered and free. 
+    Thick bands of stag leather replace the traditional heavy fabric of the oratian keeper's tunics, but the overall cut is similar, and produced in the same workshops.
+5 thigh (1/2) forms=['Thigh', 'thigh']
+    Thigh Slash
+5 third (1/1) forms=['Third']
+    Third Marked One
+5 those (3/14) forms=['Those', 'those']
+    Those who wear the Mask are not all your enemies, you know... I will not attack you.
+    Those who enter the mines rarely get out, attracted to the Essence like moths to a flame. 
+    Loose threads hang from this belt, each one representing an enemy killed. Those could behuman, but also large beasts. 
+5 tiers (1/1) forms=['Tiers']
+    View Tiers
+5 tight (3/13) forms=['Tight', 'tight']
+    Tight leather, giving good protection for its weight. 
+    Tight straps prevent excessive strain on the back. When lifting heavy loads, always bend the knees. 
+    Tight and fitting, these tight bands straighten the lower torso, and help channel the inner strength. 
+5 timed (3/3) forms=['Timed']
+    Timed correctly, allows you to avoid an attack by jumping, ducking, or side-stepping, opening a window for a counter-attack.
+    Combat Style / Windfall    Special Ability / Avoid  Timed correctly, allows you to avoid an attack by jumping, ducking, or side-stepping, opening a window for a counte...
+    Combat Style / Windflow    Special Ability / Avoid  Timed correctly, allows you to avoid an attack by jumping, ducking, or side-stepping, opening a window for a counte...
+5 title (1/1) forms=['Title']
+    Title
+5 total (4/7) forms=['Total', 'total']
+    Total
+    Total 
+    Total Top 3
+5 tower (9/11) forms=['Tower', 'tower']
+    High Tower
+    Tower of Adal
+    Tower Lower Progression
+5 trial (3/5) forms=['Trial', 'trial']
+    Combat Trial Level : 5
+    Combat Trial level needed:
+    Combat Trial Level : {level}
+5 tribe (2/9) forms=['Tribe', 'tribe']
+    Sand Tribe Mask
+    Originally used for riding wild stags, they point at the toes to dig into the beast's flanks. Also worn during official Ripan Tribe gatherings. 
+5 tulip (1/1) forms=['Tulip']
+    Tulip-shaped shoes, striking in appearance, but designed for long walks in the corridors of the Palace. 
+5 tunic (16/22) forms=['Tunic', 'tunic']
+    Shaman Tunic
+    Absolver Tunic
+    Prospect Tunic
+5 twist (5/5) forms=['Twist']
+    Twist Back Kick
+    Twist Hips Slash
+    Twist Parry Strike
+5 ultra (1/1) forms=['Ultra']
+    Ultra
+5 under (2/12) forms=['Under', 'under']
+    Under Top
+    Under even the most delicate faces only ever lies cold and hard bone.
+5 until (2/9) forms=['Until', 'until']
+    Until then, you will stay in Adal, and participate in Combat Trials. 
+    Until all the Marked Ones are defeated, you will not be able to reach the Hanging Gardens. 
+5 upper (3/5) forms=['Upper', 'upper']
+    Upper
+    Upper Elbow
+    Upper Backfist
+5 uring (57/57) forms=['Uring']
+    Uring
+    New Uring Belt
+    Uring Guard Mask
+5 votes (1/1) forms=['Votes']
+    {0} / {1} Votes
+5 vsync (1/1) forms=['VSync']
+    VSync
+5 watch (1/2) forms=['Watch', 'watch']
+    Leather bands holding leather pouches. Tear Trappers like to keep items close at hand during their Long Watch.
+5 while (4/18) forms=['While', 'while']
+    (While locked)
+    (While moving)
+    (While locked) +
+5 whirl (1/1) forms=['Whirl']
+    Whirl Slash
+5 wisps (1/1) forms=['Wisps']
+    Wisps of straw, meticulously aligned. Oratians always attach importance to their appearance, even when working the fields.
+5 woosh (1/1) forms=['Woosh']
+    Woosh Slash
+5 words (1/1) forms=['Words']
+    Cloth and chains. Words of knowledge could be hidden inside.
+5 world (4/11) forms=['World', 'world']
+    World Matchmaking
+    Setting World Matchmaking to "Encounters"
+    Leave current group and set the World Matchmaking to Invitations
+5 would (1/14) forms=['Would', 'would']
+    Simple but delicate. Would break easily had it not been enchanted. 
+5 wrist (4/7) forms=['Wrist', 'wrist']
+    Wrist Jab
+    Back Hop Wrist
+    Back Turn Wrist
+5 young (1/8) forms=['Young', 'young']
+    You Are Too Young To Play Online
+5 zonea (1/1) forms=['ZoneA']
+    ZoneA
+6 absorb (5/8) forms=['Absorb', 'absorb']
+    Absorb
+    Absorb Haymaker
+    Combat style: Kahlt Method  Special ability: Absorb
+6 accept (4/6) forms=['Accept', 'accept']
+    Accept
+    Accept Coop
+    Accept Coop Game Mode
+6 action (1/3) forms=['Action', 'action']
+    Action
+6 active (1/2) forms=['Active', 'active']
+    Active Ability
+6 allies (1/1) forms=['Allies']
+    Allies
+6 allows (1/10) forms=['Allows', 'allows']
+    Allows users to heal themselves.    Gives 100 Health Points over time.  Player can get extra Health Points by inflicting damage.  Last 10s.
+6 altars (1/1) forms=['Altars']
+    some Etherans helped them to create Absolver Masks and Altars.
+6 amount (1/1) forms=['Amount']
+    Amount
+6 answer (1/2) forms=['Answer', 'answer']
+    Answer
+6 arcell (43/43) forms=['Arcell']
+    Arcell 0
+    Arcell 1
+    Arcell 2
+6 assist (1/1) forms=['Assist']
+    Assist
+6 attack (28/71) forms=['Attack', 'attack']
+    Attack
+    Zone Attack
+    Attack Damage
+6 auburn (1/1) forms=['Auburn']
+    Auburn
+6 avoids (2/2) forms=['Avoids']
+    Avoids and slows down the attack.
+    Avoids and slows down the incoming attack.
+6 barons (2/2) forms=['Barons']
+    Delicately embroidered, it is a rare garnment reserved to the Barons of the Kahina's court. 
+    For all their might and power, Fang Li Barons enjoyed wearing simple clothes made of quality materials. 
+6 basics (1/1) forms=['Basics']
+    Basics
+6 beetle (1/2) forms=['Beetle', 'beetle']
+    Beetle Mask
+6 before (1/15) forms=['Before', 'before']
+    Before the Downfall, the Nekro drug was initially used by Essence miners to stay awake during their long shifts. It was soon peddled in the streets of Raslan by gangs ...
+6 behind (1/5) forms=['Behind', 'behind']
+    Behind it you will find Rakkio, a master of the Stagger style. He is always happy to teach his ways. 
+6 better (1/8) forms=['Better', 'better']
+    Better avoid getting hit by a regular JOE wearing these hard and heavy elbow pads, as it would undoubtedly cause heavy trauma. 
+6 beware (2/2) forms=['Beware']
+    Beware of these foes: they will not be defeated easily...
+    Beware! Arcell focused on them for their power and strength:
+6 beyond (1/4) forms=['Beyond', 'beyond']
+    Beyond the Gleam barrier lies the entrance to the Fold. Reach the Folded Tower to defeat Arcell and maintain the Fold's containment.
+6 blocks (2/3) forms=['Blocks', 'blocks']
+    Blocks completely the incoming attack.
+    Blocks completely the attack and stuns your opponent.
+6 boiled (2/5) forms=['Boiled', 'boiled']
+    Boiled leather covering soft wool. Can save a wrist from breaking on a nasty fall. 
+    Boiled leather studded with metal nails, used by Ripan Warriors to prevent bone fractures when fighting opponents with their fists.
+6 bottle (1/1) forms=['Bottle']
+    Prime Disciple of the Golden Bottle
+6 bottom (2/2) forms=['Bottom']
+    Bottom Left
+    Bottom Right
+6 bounce (1/1) forms=['Bounce']
+    Bounce Knee
+6 braces (1/1) forms=['Braces']
+    Gloves or Arm Braces
+6 bridge (2/3) forms=['Bridge', 'bridge']
+    Bridge
+    Guidance Bridge
+6 bullet (1/1) forms=['Bullet']
+    Bullet Kin Mask
+6 calbot (1/1) forms=['Calbot']
+    Calbot
+6 caller (17/17) forms=['Caller']
+    Forest Caller Belt
+    Forest Caller Boots
+    Forest Caller Shawl
+6 calner (7/7) forms=['Calner']
+    Calner was a legendary Tearan warchief who once invaded Karshi. Tearans called him Hero, others called him Tyrant. 
+    The armor of Calner struck fear in the heart of his enemies, and this shoulder piece seems to have been designed to resemble it. 
+    Calner, the Tearan warchief, always carried this large blunt sword with him, using it with Kahlt techniques for devastating effects. 
+6 camera (9/9) forms=['Camera']
+    Camera
+    Camera Shake
+    Camera Speed
+6 cancel (1/4) forms=['Cancel', 'cancel']
+    Cancel
+6 cannot (4/7) forms=['Cannot', 'cannot']
+    Cannot connect to server
+    Cannot join the coop session
+    Cannot join a session while matchmaking
+6 cargal (5/5) forms=['Cargal']
+    Cargal Armor
+    Cargal & Kilnor
+    Cargal Curved Sword
+6 cartel (2/2) forms=['Cartel']
+    Cartel Mask
+    Before the Downfall, the Nekro drug was initially used by Essence miners to stay awake during their long shifts. It was soon peddled in the streets of Raslan by gangs ...
+6 carved (2/4) forms=['Carved', 'carved']
+    Carved wood resembling a sneering face. Or is it smiling ? Suprised maybe ?
+    Carved ivory, it used to belonged to a rich Uringal who lost a young child, and decided to join the Absolvers.
+6 center (1/4) forms=['Center', 'center']
+    Center
+6 change (3/8) forms=['Change', 'change']
+     Change Target
+     : Change Target
+    Change Equipment
+6 colder (1/1) forms=['Colder']
+    Colder
+6 collar (1/2) forms=['Collar', 'collar']
+    Collar Chop
+6 combat (51/66) forms=['Combat', 'combat']
+    Combat Deck
+    Combat Decks
+    Combat Style
+6 copper (1/6) forms=['Copper', 'copper']
+    Copper
+6 cotton (2/8) forms=['Cotton', 'cotton']
+    Desert Cotton Duster
+    Cotton and satin, they are both comfortable and refined. The copper bands protect the knees when fighting, or when kneeling at court.
+6 covers (1/2) forms=['Covers', 'covers']
+    Covers the arm to the elbow, masking the ritual scars of Fang Li nobility. 
+6 create (4/19) forms=['Create', 'create']
+    Create Host
+    Create School
+    Create School Failed
+6 crouch (1/1) forms=['Crouch']
+    Keen Crouch
+6 curled (1/1) forms=['Curled']
+    Curled Up Uppercut
+6 curved (3/3) forms=['Curved']
+    Curved Sword
+    Cargal Curved Sword
+    Kilnor Curved Sword
+6 custom (2/2) forms=['Custom']
+    Custom
+    Custom mapping will be applied
+6 damage (16/29) forms=['Damage', 'damage']
+    Damage
+    Damage Type
+    Damage Bonus
+6 dancer (17/20) forms=['Dancer', 'dancer']
+    Dancer
+    Forest Dancer Belt
+    Forest Dancer Mask
+6 darker (1/2) forms=['Darker', 'darker']
+    Darker
+6 deaths (1/3) forms=['Deaths', 'deaths']
+    Deaths
+6 defeat (6/18) forms=['Defeat', 'defeat']
+    Defeat the boss
+    Defeat the Marked Ones
+    Defeat Another Challenger
+6 define (1/1) forms=['Define']
+    Define a keyword to allow other players to matchmake directly with you.
+6 delete (2/3) forms=['Delete', 'delete']
+    Delete
+    Delete Profile
+6 desert (5/9) forms=['Desert', 'desert']
+    Desert Linen Duster
+    Desert Cotton Duster
+    Long before the birth of the Empire, nomadic tribes used to wander in the Great Desert beyond Ripa. Their medecine men used to wear such masks.
+6 detect (1/1) forms=['Detect']
+    Auto Detect
+6 direct (1/2) forms=['Direct', 'direct']
+    Direct punch
+6 disarm (1/1) forms=['Disarm']
+    Disarm
+6 doctor (1/1) forms=['Doctor']
+    Bird Doctor Mask
+6 donkey (1/1) forms=['Donkey']
+    Donkey Slap
+6 double (9/9) forms=['Double']
+    Double XP
+    Double Wata
+    Double Palm 
+6 dreads (1/1) forms=['Dreads']
+    Short Dreads
+6 druids (1/2) forms=['Druids', 'druids']
+    Druids in the forest enjoyed taking inspiration from animals. In this case, a frog. 
+6 during (2/34) forms=['During', 'during']
+    Apparel of Lautrec the Embraced, representing the goddess Fina's love.  During his solitude, he forsook everything, for he believed in the goddess's love for him.
+    During official Gatherings, young Ripan adults traditionnally find their mates outside their own tribe of origin, all wearing leather jackets of different colors. 
+6 duster (4/4) forms=['Duster']
+    Duster Blow
+    Desert Linen Duster
+    Desert Cotton Duster
+6 editor (1/1) forms=['Editor']
+    Combat Deck Editor
+6 effect (1/1) forms=['Effect']
+    Smooth Effect
+6 elbows (2/4) forms=['Elbows', 'elbows']
+    Guide Lieutenant  Elbows
+    Elbows get cut. Cuts get infected. Infected die. Tear chiefs know better than that, and cover their skin.
+6 elohim (1/1) forms=['Elohim']
+    Elohim Mask
+6 emblem (1/2) forms=['Emblem', 'emblem']
+    Ripa Chief Emblem
+6 emotes (1/1) forms=['Emotes']
+    Emotes
+6 empire (19/19) forms=['Empire']
+    Empire's Hook Wargloves
+    above the ruins of a fallen Empire.
+    he would find a way to topple the Empire.
+6 endday (1/1) forms=['EndDay']
+    Next Season: {StartMonth}/{StartDay}/{StartYear} to {EndMonth}/{EndDay}/{EndYear}
+6 envoys (1/4) forms=['Envoys', 'envoys']
+    The first generations of Envoys started building bridges and pathways...
+6 ethnic (1/1) forms=['Ethnic']
+    Ethnic Mask
+6 fabric (1/39) forms=['Fabric', 'fabric']
+    A cloak given only to Absolvers, with a distinct shape now recognized everywhere. Typical Ripan Fabric. 
+6 faejin (5/5) forms=['Faejin']
+    Faejin
+    Faejin Style
+    Faejin - Back Stances
+6 failed (12/16) forms=['Failed', 'failed']
+    Failed
+    Loading Failed
+    Join School Failed
+6 falcon (1/3) forms=['Falcon', 'falcon']
+    Falcon Punch
+6 fallen (1/6) forms=['Fallen', 'fallen']
+    Fallen Leader Trousers
+6 family (1/3) forms=['Family', 'family']
+    - amongst them, the Imperial Family.
+6 fangli (1/1) forms=['Fangli']
+    The last Empress decided that the Fangli Shrine was not enough, and sent her envoys to Raslan, to build statues of remembrance. 
+6 farmer (8/8) forms=['Farmer']
+    Oratian Farmer Belt
+    Oratian Farmer Cover
+    Oratian Farmer Elbow
+6 female (1/1) forms=['Female']
+    Female
+6 finish (1/3) forms=['Finish', 'finish']
+    Finish in 
+6 flying (1/1) forms=['Flying']
+    Rush Flying Kick
+6 folded (4/4) forms=['Folded']
+    Folded Eyes Mask
+    Beyond the Gleam barrier lies the entrance to the Fold. Reach the Folded Tower to defeat Arcell and maintain the Fold's containment.
+    Improved versions of the Rift Coins, Rift Disks were developed by the Adalian channelists in the research chambers of the Imperial Library.     They have the same esse...
+6 forest (68/71) forms=['Forest', 'forest']
+    Forest Chief Belt
+    Forest Spike Mask
+    Forest Caller Belt
+6 fourth (1/1) forms=['Fourth']
+    Fourth Marked One
+6 friend (1/1) forms=['Friend']
+    Friend
+6 frizzy (1/1) forms=['Frizzy']
+    Frizzy
+6 furiko (1/1) forms=['Furiko']
+    Shapu Furiko
+6 gently (1/1) forms=['Gently']
+    Worn at the elbow as a status symbol. Gently tinkles when pushing  pendulums.
+6 global (1/1) forms=['Global']
+    Global School Leaderboard
+6 gloves (37/48) forms=['Gloves', 'gloves']
+    Gloves
+    Tear Gloves
+    Gleam Gloves
+6 golden (6/15) forms=['Golden', 'golden']
+    Golden One Mask 
+    Golden Shoulder Plates
+    Prime Disciple of the Golden Bottle
+6 gramal (2/2) forms=['Gramal']
+    Sturdy leather belt, made from the hide of the Gramal mountain goats. Still has a strong animal odour, must have been created recently.
+    Sturdy leather belt, made from the hide of the Gramal mountain goats. Still has a strong animal odour, must have been created recently. 
+6 ground (1/6) forms=['Ground', 'ground']
+    Ground Swell Slash
+6 guards (2/2) forms=['Guards']
+    The Shabu Guards often have their hawks resting on their shoulders, ready to fly off at the first whisper. 
+    Both Guards and Knights wore face protections when going into battle. This mask was inspired by them, although it does not require eye cracks since it was linked to th...
+6 guides (27/27) forms=['Guides']
+    Guides are only humans after all...
+    As time passed, the leaders of the Guides
+    then the Guides started using them again...
+6 hammer (1/2) forms=['Hammer', 'hammer']
+    Hammer Kick
+6 handed (2/2) forms=['Handed']
+    One Handed Slash
+    Reverse One Handed Slash
+6 harbor (1/1) forms=['Harbor']
+    Central Harbor
+6 having (1/2) forms=['Having', 'having']
+    Having a good resistance to effort is important for warriors and workers alike.     Increases maximum Stamina, and therefore allows one to chain or guard more attacks.
+6 healer (9/9) forms=['Healer']
+    Forest Healer Belt
+    Forest Healer Mask
+    Forest Healer Robe
+6 health (9/13) forms=['Health', 'health']
+    Health
+    Refill Health
+    Health lost can be regain by counter attacking
+6 higher (1/2) forms=['Higher', 'higher']
+    Boss Tower Higher Progression
+6 horned (1/1) forms=['Horned']
+    Horned Beast Mask
+6 hunter (2/2) forms=['Hunter']
+    Hunter Pads
+    Bow Hunter Gloves
+6 impact (2/5) forms=['Impact', 'impact']
+    Sharp Impact
+    Impact on guard
+6 inside (3/10) forms=['Inside', 'inside']
+    Inside
+    Inside Kick
+    Dead Inside Mask
+6 intros (1/1) forms=['Intros']
+    Intros
+6 invert (2/2) forms=['Invert']
+    Invert Camera X Axis
+    Invert Camera Y Axis
+6 invite (2/2) forms=['Invite']
+    Invite
+    Invite Friends, recent encounters, or school members.
+6 inward (1/1) forms=['Inward']
+    Inward Slash
+6 jacket (6/8) forms=['Jacket', 'jacket']
+    Karshi Nomad Jacket
+    Forest Dancer Jacket
+    Karshi Leader Jacket
+6 jumped (2/2) forms=['Jumped']
+    Jumped Spin Kick
+    Jumped Light Kick
+6 kahina (5/5) forms=['Kahina']
+    Golden plates worn in the Kahina's court, linked by a delicate band of soft leather. 
+    Pleated bands of cloth, fashioned according to its wearer positions in the Kahina's court.
+    Delicately embroidered, it is a rare garnment reserved to the Barons of the Kahina's court. 
+6 kalder (1/1) forms=['Kalder']
+    Colored piece of cloth, worn by Kalder soldiers. A sign to recognize your own. 
+6 karshi (22/22) forms=['Karshi']
+    Karshi
+    Karshi Nomad Belt
+    Karshi Nomad Boots
+6 keeper (10/11) forms=['Keeper', 'keeper']
+    Orate Keeper Belt
+    Orate Keeper Mask
+    Orate Keeper Chain
+6 keffir (1/1) forms=['Keffir']
+    Ceremonial Keffir
+6 kilnor (3/3) forms=['Kilnor']
+    Cargal & Kilnor
+    Kilnor Curved Sword
+    But first, you must beat Kuretz in the Coliseum, Kilnor and her brother Cargal in the old bird house,
+6 knight (3/3) forms=['Knight']
+    Uring Knight Belt
+    Uring Knight Spaulder
+    Uring Knight Trousers
+6 kuretz (8/8) forms=['Kuretz']
+    Kuretz
+    Kuretz Fur
+    Kuretz Mask
+6 launch (4/9) forms=['Launch', 'launch']
+    Launch
+    Launch Map
+    Launch now
+6 layers (3/11) forms=['Layers', 'layers']
+    Layers of bark are bound to the forearm by leather straps, protecting the back of the hand and the wrist. 
+    Layers of hide and fabric, hiding metal straps and plates, protecting its wearer from blade wounds, but doesn't cover the whole chest. 
+    Layers of wool and leather make for quite striking boots. It was very important for Karshi nomads to be properly shod when visiting foreign lands.
+6 layout (1/2) forms=['Layout', 'layout']
+    Layout template at index '{LayoutIndex}' and Depth '{DepthIndex}' for max depth '{MaxDepth}' is null
+6 leader (16/17) forms=['Leader', 'leader']
+    Leader
+    Orate Leader Belt
+    Orate Leader Pads
+6 lights (1/1) forms=['Lights']
+    Some called them the tribe of a Tousand Lights.
+6 locked (2/7) forms=['Locked', 'locked']
+    Locked
+    Special Abilities (when Locked)
+6 loosen (1/1) forms=['Loosen']
+    Loosen up! Learn to Stagger, and you'll stumble your way to victory ! 
+6 mantle (4/4) forms=['Mantle']
+    Orate Keeper Mantle
+    Orate Leader Mantle 
+    Forest Dweller Mantle
+6 marked (11/12) forms=['Marked', 'marked']
+    Marked
+    Fifth Marked One
+    First Marked One
+6 master (1/3) forms=['Master', 'master']
+    Essence Master Cape
+6 medium (1/1) forms=['Medium']
+    Medium
+6 member (3/3) forms=['Member']
+    School Member
+    Member Details
+    Get Member Infos Failed
+6 mentor (3/7) forms=['Mentor', 'mentor']
+    Mentor
+    You have to be a Disciple or a Mentor to represent your school in 1v1 Combat Trials.
+    You're not totally ready yet, but keep going like this, and I'll show you how to become a Mentor.
+6 method (4/5) forms=['Method', 'method']
+    Kahlt Method
+    Combat style: Kahlt Method  Special ability: Absorb
+    The Kahlt Method emerged in the barren mountains of the Tear after the Downfall.    Improves mainly Strength and Vitality.
+6 michel (1/1) forms=['Michel']
+    Jean-Michel 
+6 middle (1/1) forms=['Middle']
+    Middle
+6 mirror (1/2) forms=['Mirror', 'mirror']
+    Mirror Mask
+6 mixing (1/2) forms=['Mixing', 'mixing']
+    An embroided band of cloth, it holds two pouches, one contains a vine's stork, the other a ground leaf. Mixing the two is said to generate powerful waking dreams. 
+6 molten (1/1) forms=['Molten']
+    Molten Essence Mask
+6 mortal (1/2) forms=['Mortal', 'mortal']
+    Mortal affairs are of little concern to me.
+6 mostly (4/8) forms=['Mostly', 'mostly']
+    Mostly there to protect shoulders from the cut of heavy loads. 
+    Mostly used during Gathering ceremonies, but are surprisingly solid and offer good protection.
+    Mostly used to avoid injuries and relieve stress on a Miner's joints. With the right straps, a load is always lighter. 
+6 mother (1/1) forms=['Mother']
+    were a punishment from the Mother
+6 needle (1/1) forms=['Needle']
+    Needle Point
+6 newest (1/1) forms=['Newest']
+    Newest
+6 nextxp (1/1) forms=['NextXP']
+    {XP}/{NextXP}
+6 nomads (5/8) forms=['Nomads', 'nomads']
+    The Karshi Nomads used palm leaves for their belts and armbands, mostly to remind them of the delights of their home country.
+    These trousers are covered by linen fabric for additional protection. They could have been inspired by those of Orate Leaders, whom the Nomads visited often.
+    Karshi Nomads often wore thick leather jackets, combined with other equipment, to protect themselves against the elements during their travels. Their leaders wore stri...
+6 normal (1/1) forms=['Normal']
+    Normal
+6 number (3/4) forms=['Number', 'number']
+    Number Of Players
+    Number of members:
+    Number of Challengers in your School:
+6 online (5/7) forms=['Online', 'online']
+    Online
+    Online Options
+    Can't Reach Online Services
+6 origin (1/3) forms=['Origin', 'origin']
+    Origin
+6 padded (4/9) forms=['Padded', 'padded']
+    Uringal Padded Armor
+    Uringal Padded Shirt
+     Padded to soften blows, thick enough to resist cuts, Knights of Uring preferred this sturdy leather armor to heavier coats of mail.
+6 palace (1/1) forms=['Palace']
+    Tulip-shaped shoes, striking in appearance, but designed for long walks in the corridors of the Palace. 
+6 parted (1/1) forms=['Parted']
+    Parted
+6 period (1/1) forms=['Period']
+    Period ends in:
+6 pieces (1/16) forms=['Pieces', 'pieces']
+    Pieces of fabric nailed to a leather shoulder pad, each carrying meaning and the memory of past deeds. 
+6 placid (1/1) forms=['Placid']
+    Placid Mask
+6 plains (1/2) forms=['Plains', 'plains']
+    Plains of Adal
+6 plates (5/21) forms=['Plates', 'plates']
+    Elite Scout Plates
+    Golden Shoulder Plates
+    Scout Ceremonial Plates
+6 player (15/22) forms=['Player', 'player']
+    Player
+    Player1
+    Player2
+6 please (5/7) forms=['Please', 'please']
+    Please reconnect your controller.
+    Connection to servers lost. Please contact {0} if the problem continues
+    The signed in users do not have a license for this game. Please purchase Absolver from the Xbox Marketplace or sign in a user with a valid license.
+6 plexus (2/3) forms=['Plexus', 'plexus']
+    Plexus Elbow
+    Plexus Elbow Boss
+6 points (7/15) forms=['Points', 'points']
+    {0} Points
+    Attribute Points
+    How to Earn Points
+6 pommel (2/2) forms=['Pommel']
+    Pommel Bash
+    Parry Pommel Bash 
+6 powers (2/7) forms=['Powers', 'powers']
+    Powers
+    Tension Shards allow you to use Powers and draw the weapon you equipped.
+6 priest (4/4) forms=['Priest']
+    Priest Wargloves
+    Oratian Priest Pants
+    Oratian Priest Tunic
+6 pushed (2/4) forms=['Pushed', 'pushed']
+    Pushed Elbow
+    Pushed Back Kick
+6 rabbit (1/1) forms=['Rabbit']
+    Rabbit Punch
+6 rakkio (2/2) forms=['Rakkio']
+    You missed me, right ? I know, life is more fun when Rakkio is around. 
+    Behind it you will find Rakkio, a master of the Stagger style. He is always happy to teach his ways. 
+6 raslan (16/16) forms=['Raslan']
+    Raslan Coliseum
+    But I can never go too far from Raslan. 
+    The Empire may have survived the fall of Raslan,
+6 reader (1/1) forms=['Reader']
+    The Orate divination pendulums were monitored by a chosen few. These heavy robes  once belonged to a great Reader. 
+6 recent (2/3) forms=['Recent', 'recent']
+    Recent Encounter
+    Recent Encounters
+6 refill (2/2) forms=['Refill']
+    Refill Health
+    Shards Refill
+6 refuse (2/2) forms=['Refuse']
+    Refuse
+    Refuse Coop Game Mode
+6 reikon (1/1) forms=['Reikon']
+    Essence-infused mask created by the Eastern tribe of Reikon. Certainly won't inspire trust; we can't be betrayed if we were never friends.
+6 remove (1/2) forms=['Remove', 'remove']
+    Remove
+6 render (1/1) forms=['Render']
+    Render resolution
+6 repair (1/1) forms=['Repair']
+    Repair
+6 resets (1/1) forms=['Resets']
+    Resets all attributes to their default values. All previously assigned attributes points are available again, and can be re-assigned. 
+6 restat (1/1) forms=['Restat']
+    Restat
+6 revive (3/5) forms=['Revive', 'revive']
+    Revive
+    (Hold) : Revive
+    Revive available during
+6 reward (6/9) forms=['Reward', 'reward']
+    Reward
+    No Reward
+    Next Reward
+6 riding (2/3) forms=['Riding', 'riding']
+    Uring Riding Boots
+    Uring Riding Pants
+6 ripali (1/1) forms=['Ripali']
+    Plates of Ripali steel, one of the hardest alloys North of Uring. May be heavy on the shoulders, but protect against all types of blows and can save a life in combat.
+6 ripans (1/1) forms=['Ripans']
+    Mostly ornamental, the furs from Ripa's sand lions are quite rare today. Many young Ripans have lost their lives hunting these dangerous beasts. 
+6 rising (6/6) forms=['Rising']
+    Rising Kick
+    Rising Slash
+    Rising Spin Slash
+6 risryn (6/6) forms=['Risryn']
+    Risryn
+    Risryn Sword
+    Risryn Sword 1
+6 rotate (1/1) forms=['Rotate']
+    Rotate
+6 rumors (1/1) forms=['Rumors']
+    Rumors speak of sentient plants in Newforest, their roots sometimes hiding treasures like the Pimodan falcon's egg. Could this be one of them ?
+6 salute (2/3) forms=['Salute', 'salute']
+    Bend Salute
+    Martial Salute
+6 saving (1/1) forms=['Saving']
+    Saving Profile
+6 school (96/117) forms=['School', 'school']
+    School
+    School ID
+    Old School
+6 scores (3/4) forms=['Scores', 'scores']
+    Scores are close
+    The School Score (All) is the total of the Personal Scores of all School Members.
+    The School Score (Top 3) is the total of the three highest Personal Scores in this School.
+6 scouts (2/2) forms=['Scouts']
+    Leather and metal plates offering good protection, even if the chest is left uncovered. Only gifted to Elite Ripan Scouts in reward for their dedication. 
+    In special occasions like Gatherings, Elite Ripan Scouts overseeing the ceremonies trade their combat plates for a more refined version. After all, one can be both wat...
+6 search (6/7) forms=['Search', 'search']
+    Search
+    Search in
+    Search by Keyword
+6 season (27/30) forms=['Season', 'season']
+    Season
+    Old Season
+    (Old Season)
+6 second (3/4) forms=['Second', 'second']
+    Second
+    Second Marked One
+    Second Tier Reward
+6 select (1/1) forms=['Select']
+    Select
+6 server (3/7) forms=['Server', 'server']
+    Server List
+    Waiting For Server
+    Waiting for Server
+6 shadow (2/2) forms=['Shadow']
+    Shadow Avoid
+    Enter in resonance with your Tension Shards and avoid all incoming attacks for a short duration. Enemies hitting your Shadow will be slowed down for 2 seconds.
+6 shaman (10/12) forms=['Shaman', 'shaman']
+    Shaman Belt
+    Shaman Boots
+    Shaman Cloak
+6 shards (11/14) forms=['Shards', 'shards']
+    Shards
+    Flow Shards
+    Shards Refill
+6 sheath (1/1) forms=['Sheath']
+    Weapon Sheath
+6 shield (1/1) forms=['Shield']
+    Shield
+6 shrine (1/1) forms=['Shrine']
+    The last Empress decided that the Fangli Shrine was not enough, and sent her envoys to Raslan, to build statues of remembrance. 
+6 sickle (1/1) forms=['Sickle']
+    Sickle Slash
+6 simeon (7/7) forms=['Simeon']
+    Simeon Mask
+    Simeon seemed to be inspired by Oratian myths,
+    for Simeon knew that within the Essence's power,
+6 simple (16/34) forms=['Simple', 'simple']
+    Simple  Rooms
+    Simple  Bridges
+    Simple  Corridors
+6 sloped (1/1) forms=['Sloped']
+    City Sloped Progression
+6 smells (1/1) forms=['Smells']
+    Raw leathers and wools, layered for warmth and protection. Smells of human sweat and animal fat. 
+6 smooth (2/2) forms=['Smooth']
+    Smooth slick
+    Smooth Effect
+6 social (2/3) forms=['Social', 'social']
+    Social
+    You are not in a School.   You can join Schools via Social and Encounter menus and via School leaderboards.
+6 spikes (1/3) forms=['Spikes', 'spikes']
+    Spikes
+6 spiral (3/3) forms=['Spiral']
+    Spiral Palm
+    Spiral Slash
+    Spiral Back Punch
+6 spirit (1/3) forms=['Spirit', 'spirit']
+    Hand Spirit Wargloves
+6 stance (9/17) forms=['Stance', 'stance']
+    Stance
+    Low Stance
+    Edit Stance
+6 statue (2/3) forms=['Statue', 'statue']
+    Statue:
+    Statue Wave Spawner
+6 stones (1/3) forms=['Stones', 'stones']
+    Stones
+6 straps (3/12) forms=['Straps', 'straps']
+    Elbow Straps
+    Tear Commander Elbow Straps
+    Straps of linen help maintain posture, whether in combat or meditation. 
+6 strike (6/7) forms=['Strike', 'strike']
+    Knee Strike
+    Run-up Strike
+    Parry & Strike
+6 stroke (1/1) forms=['Stroke']
+    Leg Stroke
+6 strong (7/16) forms=['Strong', 'strong']
+    Stop charging attacks  Strong impact on guard  Break Kahlt's Absorb ability
+    Strong metal panes covering the Shoulders, used by Uring soldiers in battle. 
+    Strong and solid leather worn close to the skin. Often favored by Newforest hunters. 
+6 sturdy (3/12) forms=['Sturdy', 'sturdy']
+    Sturdy leather belt, made from the hide of the Gramal mountain goats. Still has a strong animal odour, must have been created recently.
+    Sturdy leather belt, made from the hide of the Gramal mountain goats. Still has a strong animal odour, must have been created recently. 
+    Sturdy trousers made of hemp growing in the Forest clearings, it has been decorated with circular motifs, similar to those described by Healers in their visions. 
+6 styles (1/4) forms=['Styles', 'styles']
+    Combat Styles
+6 submit (1/2) forms=['Submit', 'submit']
+    Submit match result Failed
+6 switch (4/7) forms=['Switch', 'switch']
+    Switch Kick
+    Switch gate
+    Switch player
+6 system (1/1) forms=['System']
+    A System Update Is Required
+6 tackle (1/1) forms=['Tackle']
+    High Tackle
+6 target (4/10) forms=['Target', 'target']
+    Target
+     Change Target
+     : Change Target
+6 tearan (34/34) forms=['Tearan']
+    Tearan Dance
+    Corrupted Tearan Mask
+    Arcell has managed to corrupt a Tearan Absolver.
+6 teints (1/1) forms=['Teints']
+    Teints
+6 temple (2/2) forms=['Temple']
+    Temple Knock
+    Forgotten Temple
+6 tendon (1/1) forms=['Tendon']
+    Tendon Slash
+6 thorns (1/2) forms=['Thorns', 'thorns']
+    Thorns Mask
+6 thrust (16/21) forms=['Thrust', 'thrust']
+    Thrust
+    Ram Thrust
+    Back Thrust
+6 toggle (2/3) forms=['Toggle', 'toggle']
+    (Toggle)
+    Toggle Weapon
+6 trials (15/15) forms=['Trials']
+    Combat Trials
+    in Combat Trials Menu
+    Combat Trials Level: {level}
+6 tribal (2/3) forms=['Tribal', 'tribal']
+    Tribal Pants
+    Tribal shape, usually chosen by nomads from Ripa when taking the Vow. 
+6 tribes (2/9) forms=['Tribes', 'tribes']
+    Tribes recognize each other at Forest Gatherings with the patterns on their mantles. 
+    Ripan bears were revered in the Lake Tribes as savage but noble beasts. They inspired these wargloves, which can tear their opponent into shreds.
+6 trying (1/1) forms=['Trying']
+    Trying to build a dungeon of max depth '{MaxDepth}' but max depth possible in template is '{MaxDepthPossible}'
+6 turtle (1/1) forms=['Turtle']
+    Spike Turtle Wargloves
+6 tyrant (11/12) forms=['Tyrant', 'tyrant']
+    Tear Tyrant Belt
+    Tear Tyrant Mask
+    Tear Tyrant Boots
+6 unique (1/2) forms=['Unique', 'unique']
+    (Unique)
+6 unlike (2/2) forms=['Unlike']
+    Unlike others Etherans, Arcell has always despised
+    Unlike humans, we are not confronted to the inevitability of death, 
+6 unlock (7/11) forms=['Unlock', 'unlock']
+    Lock/Unlock
+    Next Unlock:
+     (Tap) : Unlock
+6 unruly (1/1) forms=['Unruly']
+    Unruly
+6 update (5/7) forms=['Update', 'update']
+    Update
+    Update School
+    Update School Failed
+6 upside (1/1) forms=['Upside']
+    Upside Down Mask
+6 uraken (1/1) forms=['Uraken']
+    Uraken
+6 values (1/2) forms=['Values', 'values']
+    Multiple Values
+6 veshti (1/1) forms=['Veshti']
+    Guide Scholar Veshti
+6 volume (2/3) forms=['Volume', 'volume']
+    Music Volume
+    Sound effects Volume
+6 vortex (1/1) forms=['Vortex']
+    Arcell Vortex
+6 wallop (1/1) forms=['Wallop']
+    Wallop Blow
+6 warmer (1/1) forms=['Warmer']
+    Warmer
+6 weapon (10/17) forms=['Weapon', 'weapon']
+    Weapon
+    Weapon Draw
+    Toggle Weapon
+6 weight (3/7) forms=['Weight', 'weight']
+    Weight
+    Weight Ratio
+    The Mobility acts as an Attribute and depends on your equiped Weight.
+6 winged (1/1) forms=['Winged']
+    Winged Back Kick
+6 winner (1/1) forms=['Winner']
+    Winner
+6 wobble (1/1) forms=['Wobble']
+    Wobble Low Kick
+6 wooden (1/8) forms=['Wooden', 'wooden']
+    Wooden sandals, covered with a soft fabric and basic padding. 
+6 worker (1/1) forms=['Worker']
+    Worker's Pants
+6 wrecks (1/1) forms=['Wrecks']
+    Wrecks

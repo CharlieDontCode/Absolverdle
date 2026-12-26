@@ -1,0 +1,4 @@
+# Optional: lets the in-browser tests in tests/test_static_site.py run.
+# They also need Chrome or Edge installed (auto-detected).
+-r requirements.txt
+playwright>=1.45
