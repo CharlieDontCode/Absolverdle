@@ -95,9 +95,9 @@ class StaticSiteFilesTests(unittest.TestCase):
     def test_index_uses_relative_github_pages_safe_paths(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for needle in (
-            'href="./static/app.css?v=20261226-bot1"',
-            'src="./config.js?v=20261226-bot1"',
-            'type="module" src="./static/app.js?v=20261226-bot1"',
+            'href="./static/app.css?v=20261226-bot2"',
+            'src="./config.js?v=20261226-bot2"',
+            'type="module" src="./static/app.js?v=20261226-bot2"',
             'name="absolverdle-bot-api"',
             'href="./assets/icon.png"',
             'href="./studio.html"',
@@ -326,6 +326,8 @@ class StaticSiteFilesTests(unittest.TestCase):
         bot_js = (ROOT / "static" / "bot-api.js").read_text(encoding="utf-8")
         for needle in (
             "normalizeBotApiUrl",
+            "BOT_PROXY_PREFIX",
+            "resolveBotApiBase",
             "normalizeInstallUrl",
             "buildResultRequest",
             "shareResultToServer",
@@ -340,6 +342,7 @@ class StaticSiteFilesTests(unittest.TestCase):
         app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         for needle in (
             'from "./bot-api.js"',
+            "resolveBotApiBase",
             "botConfigured",
             "shareCurrentResultToServer",
             "refreshGuildStatus",
@@ -370,6 +373,7 @@ class StaticSiteFilesTests(unittest.TestCase):
         for needle in (
             "verifyDiscordSignature",
             "verifyAsync",
+            'startsWith("/bot/")',
             "/api/guild/status",
             "/api/prefs",
             "/api/result",

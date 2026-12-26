@@ -87,13 +87,18 @@ texts, BOLV icon and decorative tiles layered on top.
 ### 2.4 Activities
 
 1. **Activities → Settings**: tick **Enable Activities**; tick supported platforms (Desktop/Web; add iOS/Android if you want mobile). Leave the auto-created default **Entry Point** command (“Launch”) enabled — it opens the Activity.
-2. **Activities → URL Mappings**: add one mapping for the site:
+2. **Activities → URL Mappings**: add **two** mappings — the bot/API proxy first, then the static site:
    | PREFIX | TARGET |
    | --- | --- |
+   | `/bot` | `absolverdle-bot.minecraft7758258.workers.dev` |
    | `/` | `charliedontcode.github.io/Absolverdle/` |
-   - Rules: target has **no `https://`** and points to the directory root. All HTML, JS, SDK, font, icon and CSS are relative to that subpath, so a single mapping covers everything.
-   - If your portal version rejects a subpath target, serve the same repo from a root host (custom domain or `charliedontcode.github.io` user site) and map `/` to that host. Do not put `/Absolverdle/index.html` as the target.
-   - After changing `config.js`, wait for GitHub Pages to redeploy (or hard-reload the Activity) so Discord's proxy fetches the new file.
+
+   - **Why `/bot`:** Discord Activities run in a sandboxed iframe with a strict Content-Security-Policy. Direct `fetch()` calls from the Activity to external domains such as `*.workers.dev` are blocked by that CSP, even though the Worker's CORS headers are valid. Inside Discord (hostname `*.discordsays.com`) the frontend therefore calls same-origin `/bot/api/...`; Discord's proxy forwards `/bot/...` to the Worker. Outside Discord (demo site/local preview) it calls `BOT_API_URL` directly.
+   - **Order matters:** when mappings share a prefix, the longer prefix must come first. Put `/bot` **above** `/`. If your portal adds new rows at the bottom, drag `/bot` above `/` (or delete and re-add `/` after `/bot`).
+   - `/bot` target must omit the protocol and point to the Worker host (`absolverdle-bot.minecraft7758258.workers.dev`). If you deploy under a different Worker name/subdomain, use that host here; the prefix stays `/bot`.
+   - Target rules: no `https://`; point to the directory root. All HTML, JS, SDK, font, icon and CSS are relative under `/`, so the single `/` mapping covers the site.
+   - If your portal version rejects a subpath target for `/`, serve the same repo from a root host (custom domain or `charliedontcode.github.io` user site) and map `/` to that host. Do not put `/Absolverdle/index.html` as the target.
+   - If URL mappings are edited later, wait for GitHub Pages/Discord proxy caches to refresh (or fully close and relaunch the Activity) so the new mappings are picked up.
 3. **Launching for testing:** enable **Developer Mode** in Discord → join a voice channel → click the **rocket / Activities** icon in the voice panel → choose **Absolverdle**. Only the app owner/team can launch an unpublished build. The first launch asks to authorize `identify`, `guilds` and `rpc.activities.write` (used for your name/avatar, voice-channel name and Rich Presence).
 4. **Rich Presence preview (optional):** in the portal, open **Rich Presence → Visualizer** and set **Activity type = Playing**, **Details = `Guessing an Absolver word`**, and optionally **State = `Daily & free puzzles`** (or leave State empty). That makes the preview card read “Playing · Absolverdle · Guessing an Absolver word”. The Code panel there generates snippets for the native Social SDK; this Activity sets the same presence at runtime via the Embedded App SDK `setActivity()` command (`static/app.js` → `buildRichPresence()`): `type: 0` (Playing), `details: "Guessing an Absolver word"`, and a dynamic state line such as `Daily #26 · 5 letters`, `Free play · 6 letters` or `Archive #24 · 5 letters`. No Rich Presence art assets are required — the app icon is used automatically unless you add an image under Rich Presence → Art Assets.
 
@@ -284,6 +289,7 @@ message, players and streak.
 4. **Deploy**: run **Actions → Deploy Absolverdle bot → Run workflow** (or push changes under `worker/**`). The workflow runs worker tests, applies D1 migrations to the `DB` binding, uploads only the `DISCORD_BOT_TOKEN` Worker secret, deploys with Wrangler, checks `/health`, and registers the `/absolverdle` commands. Global commands can take up to an hour to appear; setting `DISCORD_GUILD_ID` registers them instantly in that server. Without the three required secrets the workflow safely skips deploy. If you use Workers Builds, run the deploy command above and register commands with `python tools/register_discord_commands.py` (or let the workflow do it once its secrets are present).
 5. **Interactions Endpoint URL**: in the portal → **General Information**, set `https://<your-worker-url>/interactions` (for example `https://absolverdle-bot.<your-subdomain>.workers.dev/interactions`). Discord sends a signed PING which the Worker verifies and answers; slash commands and their replies come through this endpoint (no gateway bot process needed).
 6. **Static config**: put the Worker URL in `config.js` (`BOT_API_URL: "https://absolverdle-bot.<your-subdomain>.workers.dev"`) and leave `BOT_INSTALL_URL: ""` unless needed. Commit/push so GitHub Pages updates.
+   - **Discord proxy note:** inside Discord, Activity fetches to `BOT_API_URL` are blocked by Discord's Activity CSP. The frontend automatically calls `/bot/api/...` from the Activity origin, so make sure the `/bot` URL mapping from section 2.4 exists and is listed above `/`. Outside Discord (demo site) it uses `BOT_API_URL` directly.
 
 7. **Use it**: add the bot to a server with the install link, run
    `/absolverdle channel #absolverdle-results` as a server admin, launch the

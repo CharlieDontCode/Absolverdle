@@ -803,7 +803,11 @@ async function handleInteraction(request, env) {
 
 async function handleFetch(request, env) {
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "") || "/";
+  let path = url.pathname.replace(/\/+$/, "") || "/";
+  // Discord's Activity proxy forwards URL-mapped traffic (the /bot prefix)
+  // to this Worker; accept it whether the proxy strips or keeps the prefix.
+  if (path === "/bot") path = "/";
+  else if (path.startsWith("/bot/")) path = path.slice(4);
   if (request.method === "OPTIONS") {
     const cors = corsHeadersFor(request, env);
     if (!cors) return json({ ok: false, error: "Origin not allowed.", code: "origin_not_allowed" }, 403);

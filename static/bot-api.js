@@ -221,3 +221,22 @@ export function guildShareSummary(status) {
     detail: "A server admin can run /absolverdle channel #results to pick where Absolverdle posts shared results.",
   };
 }
+
+/* --------------------------------------------------- Discord proxy path */
+
+export const BOT_PROXY_PREFIX = "/bot";
+
+/** Resolve the bot backend base URL for the current context. Inside a
+ *  Discord Activity iframe (hosted on *.discordsays.com) direct external
+ *  requests are blocked by Discord's CSP, so use the same-origin proxy
+ *  prefix mapped in the Developer Portal (/bot -> Worker). On the standalone
+ *  demo site or local preview, use the configured/meta Worker URL. */
+export function resolveBotApiBase({ configuredUrl, metaUrl, hostname, origin, proxyPrefix = BOT_PROXY_PREFIX } = {}) {
+  const host = String(hostname || "").toLowerCase();
+  const prefix = String(proxyPrefix || BOT_PROXY_PREFIX).replace(/\/+$/, "");
+  if (host.endsWith(".discordsays.com")) {
+    const proxyOrigin = normalizeBotApiUrl(origin);
+    if (proxyOrigin) return `${proxyOrigin}${prefix.startsWith("/") ? prefix : `/${prefix}`}`;
+  }
+  return normalizeBotApiUrl(configuredUrl) || normalizeBotApiUrl(metaUrl);
+}

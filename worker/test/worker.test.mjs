@@ -420,6 +420,23 @@ test("health endpoint and origin policy", async () => {
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "https://charliedontcode.github.io");
 
+    // Discord's Activity proxy forwards through the /bot URL mapping (it may
+    // strip the prefix or keep it; the Worker must accept both forms).
+    const proxyHealth = await call(env, "GET", "https://bot.example/bot/health", { origin: null });
+    assert.equal(proxyHealth.res.status, 200);
+    assert.equal(proxyHealth.data.service, "absolverdle-bot");
+
+    const proxyOrigin = "https://1586276836936261735.discordsays.com";
+    const proxyPreflight = await worker.fetch(new Request("https://bot.example/bot/api/result", {
+      method: "OPTIONS",
+      headers: { Origin: proxyOrigin, "Access-Control-Request-Method": "POST" },
+    }), env);
+    assert.equal(proxyPreflight.status, 204);
+    assert.equal(proxyPreflight.headers.get("Access-Control-Allow-Origin"), proxyOrigin);
+
+    const proxyApi = await call(env, "GET", "https://bot.example/bot/api/guild/status?guild_id=111111111111111111", { origin: null });
+    assert.equal(proxyApi.res.status, 401);
+
     const blocked = await call(env, "GET", "https://bot.example/api/guild/status?guild_id=111111111111111111", { origin: "https://evil.example" });
     assert.equal(blocked.res.status, 403);
     assert.equal(blocked.data.code, "origin_not_allowed");
