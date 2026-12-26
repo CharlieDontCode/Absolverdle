@@ -1,239 +1,160 @@
 # Absolverdle
 
-A Wordle-style **Discord Activity** built on Absolver vocabulary — and a normal static website at the same time. Players get a full visual game interface inside Discord (6×5 tile board, on-screen keyboard, guess-based hints, give-up confirmation, result card, stats and help dialogs) instead of typing text to a bot.
+A Wordle-style **Absolver word game built as a Discord Activity**, running as a **100% static, zero-server website** on GitHub Pages. It has a full visual interface (6-row tile board, on-screen keyboard, hints, stats, Archive, Free play, result cards and group results) — no text commands, no bot token, no client secret.
 
-**No server, database, tunnel or paid hosting is needed.** The whole app is static files: host it free on GitHub Pages (or any static host / Cloudflare Pages / Netlify). Discord sign-in uses OAuth2 Authorization Code + **PKCE**, so the browser exchanges the login code directly with Discord and no client secret is ever stored or needed.
+- **Play / test demo site:** https://charliedontcode.github.io/Absolverdle/
+- **Demo Lab (add words & test tools):** https://charliedontcode.github.io/Absolverdle/studio.html
+- **Discord setup, verification & group-bot guide:** [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md)
+- **Repo:** https://github.com/CharlieDontCode/Absolverdle
 
-The app is named **Absolverdle** and its icon is a 2×2 Wordle-tile grid spelling **BOLV** (short for *bolver*, a community name for an Absolver). **Bolver** is also in the 6-letter word list for the future 6-letter mode.
+![Absolverdle desktop](docs/screenshot-desktop.png)
 
-![Absolverdle desktop interface](docs/screenshot-desktop.png)
+---
 
-| Category hint (guess 3) | Final hint (guess 6) | Round result |
+## What's in the game
+
+| Feature | Details |
+| --- | --- |
+| **5- and 6-letter modes** | 110 curated 5-letter + 111 curated 6-letter Absolver words (`bolver` is in the 6-letter list). Switch with the `5 letters / 6 letters` toggle. |
+| **Daily puzzles** | One deterministic puzzle per UTC day for each length, the same for every player (`DAILY_START_DATE` in `config.js`, currently `2026-12-01` → Daily #1). Daily stats and streaks are tracked separately per length. |
+| **Archive** | Replay any past Daily puzzle from the Archive dialog (25 puzzles at launch, grows one per day). Archive rounds are saved but don't change daily stats or streaks. |
+| **Free play** | Unlimited random rounds for either length; not counted in daily stats. |
+| **Normal mode (default)** | Guesses may be curated Absolverdle words **or** ordinary English words: the **Wordle allowed-guess list** (14,855 five-letter words) and a **6-letter English dictionary** (29,874 words). Answers are always curated Absolverdle words. |
+| **Hard Mode** | The original rule set: guesses must be in the curated Absolverdle list for that length. Toggle at any time with the `Normal / Hard Mode` button; saved per player. |
+| **Guess-based hints** | Free and optional: at **guess 3** you can reveal the **category only**; at the **final guess (6)** you can reveal the **category + full description**. |
+| **Stats** | Daily Played, Win %, current streak, max streak and guess distribution per length, stored in the browser's `localStorage`. |
+| **Result cards** | Win/loss overlay with category + description, **Copy result** emoji grid, **Save image** custom PNG card, and a context-aware primary button (Free play / Play again / Back to today). |
+| **Group results (static demo)** | Wordle-style custom result image with three player cards (you + sample players), downloadable PNG, and optional posting to a Discord channel via an incoming webhook with a blue **Play now!** link button. |
+| **Demo Lab / word manager** | `studio.html`: add custom 5/6-letter words with category and description (validated: length, letters, duplicates, no answer in description), test them immediately in the game, search/filter the full list, delete/reset, peek at today's answers, and export a drop-in `wordlists.js` or CSV. |
+| **Discord Activity** | Embedded App SDK + OAuth2 Authorization Code with **PKCE** (S256), exchanged directly with Discord. Set `DISCORD_CLIENT_ID` in `config.js`; no client secret is ever shipped. |
+
+The earlier bot/slash-command interface is gone. Everything runs in the browser, so hosting is free on GitHub Pages.
+
+> **Group-results honesty:** a static site cannot post as a verified `✔ APP` bot or auto-update one shared group message with mentions/daily streaks. The **Group results** dialog posts a one-time snapshot via a webhook (configured with your own webhook URL, stored only in your browser) and generates the custom image client-side. The full Wordle-style setup — bot/backend, shared storage, daily cron, server image rendering, Play now! entry point and Discord verification — is documented step by step in [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md).
+
+| Gameplay with hints | Result card | Group results preview |
 | --- | --- | --- |
-| ![Category hint](docs/screenshot-gameplay.png) | ![Final hint](docs/screenshot-final-hint.png) | ![Result card](docs/screenshot-result.png) |
+| ![Gameplay](docs/screenshot-gameplay.png) | ![Result](docs/screenshot-result.png) | ![Group results](docs/screenshot-group.png) |
 
-<img src="docs/screenshot-mobile.png" alt="Absolverdle on a phone-sized screen" width="300">
-
----
-
-## Hosting: free and server-less
-
-| Question | Answer |
-| --- | --- |
-| Do I need to set up a server? | **No.** It is static HTML/CSS/JS. GitHub Pages serves it for free, just like the other Absolver websites. |
-| Do I need a Discord client secret? | **No.** Sign-in uses PKCE; `config.js` only holds the public Application ID. |
-| Do I need Supabase or a database? | **No, not for this MVP.** Rounds and stats are saved in the browser's `localStorage`, per device/player. (A free Supabase project like Match Draw's could be added later if you want cross-device stats, a daily archive or shared group results.) |
-| What does it cost? | Nothing: GitHub Pages + a Discord application are free. Public launch of a Discord Activity outside your test server/testers requires Discord's normal app review, which is also free. |
-| What do I need to configure? | A Discord application (to get its public **Application ID** and enable the Activity URL mapping) and a GitHub repo with Pages enabled. |
-
-Because everything runs in the browser, stats and the active round live in `localStorage` and do not sync between devices. The word list and answers are delivered to the browser (there is no hidden server-side answer), which is normal for a casual static Wordle game.
+<img src="docs/screenshot-mobile.png" alt="Absolverdle on a phone-sized screen" width="320">
 
 ---
 
-## Current status: MVP (5-letter free play)
+## Try it locally (optional)
 
-- **Interface:** tile board with flip reveals, shake on invalid guesses, on-screen QWERTY keyboard plus physical keyboard support, hint banner, give-up confirm dialog, win/loss result card, copy-result share text, stats panel/distribution, help dialog. Responsive from phone width (390 px) to wide desktop; fits without page scroll at tested Activity sizes.
-- **Game rules:** guess a random 5-letter Absolver word in six tries. Standard Wordle scoring with correct duplicate-letter handling.
-- **Validation:** every guess must be in the curated 5-letter list. Invalid or repeated guesses do not consume a try.
-- **Hints (updated):** hints unlock automatically as you guess; each is optional and free, and using a hint never changes stats.
-  - **Guess 3 — Category hint:** available once you are on your third guess (two guesses submitted). Reveals **only the category**, never the description.
-  - **Guess 6 — Final hint:** available on your sixth and final guess (five guesses submitted). Reveals the **category and the full description**. If you skipped the guess-3 hint, the final hint reveals both at once.
-  - Hints cannot be used early or repeated; the buttons stay disabled with a clear label until each tier unlocks.
-- **Give up:** asks for confirmation, reveals the word **and** its full description + category, and counts as a loss.
-- **Stats:** Played, Win %, current Streak, Max streak and guess distribution, saved locally for the guest demo and for each Discord profile on that browser.
-- **No slash-command UX / no bot token:** the only Discord-side surface is the Activity iframe. No bot, no privileged intents, no text commands.
-
-### Deferred features (awaiting your request — not implemented yet)
-
-As agreed, these four features were **not** built in the MVP:
-
-1. **5-letter and 6-letter modes** — only 5-letter gameplay is live. The 6-letter list (111 words, including `bolver`) is researched, in the workbooks/Google Sheets copy and exported in `static/wordlists.js`, ready for a future mode.
-2. **Automatic daily word-list updates** — every round draws a fresh random word; there is no daily scheduler or daily word.
-3. **Archive mode** — there is no puzzle-of-the-day history/archive UI; finished rounds update local stats only.
-4. **Group-results embed** — the game is solo. There is no group tracking, room state, or result message/embed showing who is playing or everyone's grids. The "Copy result" button only copies a personal emoji grid to the clipboard.
-
----
-
-## Try it locally
-
-Because the app uses ES modules, browsers require it to be served over HTTP(S) rather than opened as a `file://` path. A tiny preview helper (with correct JavaScript MIME types, which Windows' plain `python -m http.server` can get wrong) is included — this is only for local preview, not hosting, and the live GitHub Pages site needs none of it:
+The site is plain static files; you only need a local web server that serves `.js`/`.mjs` as JavaScript (Windows' built-in `python -m http.server` sometimes serves `.js` as `text/plain`, which breaks ES modules).
 
 ```powershell
-cd C:\Users\user\Absolverdle
-python tools/preview.py
+python tools/preview.py 3000
+# open http://localhost:3000/?demo=1            (game)
+# open http://localhost:3000/studio.html        (Demo Lab / word manager)
 ```
 
-Open **http://localhost:3000/** — in a normal browser tab Absolverdle starts in guest **Demo** mode automatically (or use `?demo=1` to force Demo inside a Discord iframe). No Python packages are needed to run the preview.
+The optional Python tooling uses `openpyxl` and `Pillow` (`pip install -r requirements.txt`); Playwright (`pip install -r requirements-dev.txt`) is only needed for the browser tests. Hosting needs **no server at all**.
 
 ---
 
-## Put it online free (GitHub Pages)
+## Demo Lab: adding new words easily
 
-1. Create a public GitHub repository named **`absolverdle`** under `CharlieDontCode` (or any account) and push this folder to `main`:
-   ```powershell
-   git init
-   git add .
-   git commit -m "Absolverdle static Discord Activity"
-   git branch -M main
-   git remote add origin https://github.com/CharlieDontCode/absolverdle.git
-   git push -u origin main
-   ```
-2. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch → `main` → `/ (root)` → Save**. The empty `.nojekyll` file is already included so every file is served as-is. No build step is needed.
-3. The site will be live at **`https://charliedontcode.github.io/absolverdle/`** (replace the account name if you use a different one). All paths in the site are relative (`./static/...`, `./assets/...`), so the `/absolverdle/` project subpath works.
-4. Edit `config.js` with your Discord Application ID (next section) and push the change.
+Open **`studio.html`** (flask icon in the game's top bar, link in How to Play, or `/studio.html`):
 
-The same folder works unchanged on Cloudflare Pages, Netlify, Vercel static hosting, or any static host — no server code.
+1. Type a word (5 or 6 letters), choose/type a category and write a description. The form rejects duplicates, wrong lengths, non-letters and descriptions that contain the answer word itself. The description becomes the final-hint text.
+2. Click **Add word & use in game**. It is saved in this browser and merged into the playable answers/guesses immediately when you open or reload the game tab (works in both Normal and Hard Mode).
+3. **To publish custom words for everyone:** click **Download updated wordlists.js** and replace `static/wordlists.js` in this repo (GitHub web UI → `static/wordlists.js` → edit/upload → commit). GitHub Pages redeploys automatically. **Download CSV** exports all words for Google Sheets or the workbook workflow.
 
----
+> Adding/removing custom words changes the active list, which can change which word appears for a given Daily number. Bundled words are never modified by the Demo Lab.
 
-## Turn it on as a Discord Activity
+For permanent edits to the curated list, the source-of-truth workflow is still the workbook and Google Sheets copy:
 
-You need a Discord application so Discord knows where to load the Activity from. No client secret or bot token is involved.
-
-1. **Create the app:** In the [Discord Developer Portal](https://discord.com/developers/applications), create an application named `Absolverdle`. On **General Information**, upload `assets/icon.png` as the app icon and copy the **Application ID**.
-2. **Set the public Application ID:** In `config.js`, set:
-   ```js
-   window.ABSOLDERDLE_CONFIG = {
-     DISCORD_CLIENT_ID: "123456789012345678"
-   };
-   ```
-   This ID is public and safe to commit. Never put a Discord client secret in this repository.
-3. **OAuth2:** Add `https://127.0.0.1` as a Redirect URI and save. **Public Client** can be enabled (recommended for PKCE-only apps) but is not required for the authorization-code exchange — Discord accepts `none` authentication with an S256 PKCE `code_verifier` for any application. A client secret is **not** needed.
-4. **Installation:** Select both **Guild Install** and **User Install** (Discord's recommended Activity setup; Guild Install alone is enough for server-only use).
-5. **Activities → Settings:** Enable **Enable Activities** and tick the supported platforms (Desktop/Web at minimum; add mobile if you want). Leave the automatically created default **Entry Point** command ("Launch") in place.
-6. **Activities → URL Mappings:** Add one mapping (shortest prefix last):
-   | PREFIX | TARGET |
-   | --- | --- |
-   | `/` | `charliedontcode.github.io/absolverdle/` |
-
-   Rules: no `https://` in the target, and the target is a directory/host path (not a filename). If you use a custom domain or Cloudflare Pages, use that host/path instead. No extra API mapping is needed: the game is fully local and Discord's Activity CSP explicitly allows direct requests to `https://discord.com/api/` for the PKCE token exchange.
-7. **Launch it:** Enable **Developer Mode** in Discord (User Settings → Advanced), join a voice channel, click the **rocket / Activities icon** in the voice channel panel or call controls, choose **Absolverdle**, and approve the OAuth consent prompt (`identify`, `guilds`). You can also launch via the **Launch** entry-point command.
-
-In-development Activities can be launched by the app owner, team members and App Testers. Launching to everyone outside test servers requires Discord's standard app review/publishing. If Discord sign-in cannot complete for any reason, the app falls back to a guest **Demo** session and shows a notice; if `config.js` has no Application ID, it does the same.
-
-### How the server-less login works
-
-1. `static/app.js` imports the vendored Embedded App SDK (`@discord/embedded-app-sdk` 2.5.0) and calls `discordSdk.ready()`.
-2. It generates a random PKCE `code_verifier` in the browser (`static/pkce.js`) and its S256 `code_challenge`.
-3. `discordSdk.commands.authorize({ scope: ["identify", "guilds"], code_challenge, code_challenge_method: "S256", ... })` returns a one-time authorization `code`.
-4. The browser posts `{ client_id, grant_type: "authorization_code", code, code_verifier }` as `application/x-www-form-urlencoded` directly to `https://discord.com/api/oauth2/token`. **No client secret is sent or needed.** The access token stays in page memory.
-5. `discordSdk.commands.authenticate({ access_token })` returns the Discord user, used for the header chip, avatar and the local profile id (`discord:<id>`). `getChannel` is used, best-effort, to show the voice channel name.
-6. All game actions run locally through `static/game.js`; nothing is sent to any backend. Your Discord access token is never stored in `localStorage`.
-
-If you ever want server-side secret answers, cross-device stats, daily archives or shared group results, you can add a free backend later (for example a Supabase Edge Function like Match Draw's, or a serverless function). That is intentionally not required for this MVP.
+- `wordlists/Absolverdle_Word_List.xlsx` — review workbook with Status (Proposed/Approved/Rejected), descriptions, evidence, sources; **Read Me** explains review.
+- `wordlists/google_sheets/Absolverdle_Google_Sheets.xlsx` + CSVs — Google Sheets–friendly copy (tabs: All Words, 5 Letter Words, 6 Letter Words, How to Use).
+- After editing the workbook: `python tools/export_wordlists.py` → rewrites `wordlists/wordlists.json` and `static/wordlists.js`.
 
 ---
 
-## Word lists and Google Sheets
+## Guess dictionaries (Normal vs Hard Mode)
 
-### Google Sheets copy (for reading / review)
+| Mode | Accepted guesses | Answers |
+| --- | --- | --- |
+| **Normal** (default) | Curated Absolverdle words + `static/guess-dictionary.js` (Wordle 5-letter allowed guesses + 6-letter English words) + custom words | Curated Absolverdle words + custom words |
+| **Hard Mode** | Curated Absolverdle words + custom words only | Curated Absolverdle words + custom words |
 
-Import-ready files are in **`wordlists/google_sheets/`**. I cannot create a live Google Sheet in your Google account from here, so these files are made to open directly in Google Sheets:
+- `wordlists/dictionaries/wordle-allowed-5.txt` — 14,855 Wordle allowed guesses ([`tabatkins/wordle-list`](https://github.com/tabatkins/wordle-list)).
+- `wordlists/dictionaries/normal-allowed-6.txt` — 29,874 six-letter words filtered from [`dwyl/english-words`](https://github.com/dwyl/english-words) (Wordle has no official 6-letter list).
+- Rebuild `static/guess-dictionary.js` with `python tools/build_guess_dictionary.py` (add `--refresh` to re-download sources); see `wordlists/dictionaries/README.md`.
 
-| File | What it is |
-| --- | --- |
-| `Absolverdle_Google_Sheets.xlsx` | Multi-tab workbook: **All Words** (221), **5 Letter Words** (110), **6 Letter Words** (111), **How to Use**. Columns: `Word`, `Length`, `Category`, `Description`. Colored category cells, frozen header/word/length columns and filters. |
-| `Absolverdle_All_Words.csv` | All 221 words, sorted by length then alphabetically, same four columns. |
-| `Absolverdle_5_Letter_Words.csv` | The 110 five-letter words (the live MVP list). |
-| `Absolverdle_6_Letter_Words.csv` | The 111 six-letter words (including `bolver`, reserved for the future 6-letter mode). |
-
-**To open in Google Sheets:**
-
-- **Multi-tab version:** Upload `Absolverdle_Google_Sheets.xlsx` to Google Drive, then right-click → Open with → Google Sheets (or in Google Sheets: File → Open → Upload). Tabs, colors and column widths are preserved.
-- **CSV version:** Open a blank Google Sheet → File → Import → Upload → choose a CSV → Replace spreadsheet / Insert new sheet.
-
-Every list has exactly the three things you asked to review: **word**, **category** and **description**. The description is the full text shown by the final hint on guess 6 and on the result card. Additional evidence/sources/status review columns remain in the master approval workbook below.
-
-Regenerate the Google Sheets copy from the word data with:
-
-```powershell
-python tools/build_google_sheet.py
-```
-
-### Master approval workbook and workflow
-
-The full research workbook is **`wordlists/Absolverdle_Word_List.xlsx`**:
-
-| Sheet | Contents |
-| --- | --- |
-| **Read Me** | DRAFT FOR APPROVAL banner, counts, MVP vs deferred scope, hint schedule, approval steps, reviewer checklist, category counts, BOLV icon |
-| **5-Letter Words** | 110 curated 5-letter candidates: word, length, category, **Description**, evidence/source context, source keys, Status, Reviewer Notes |
-| **6-Letter Words** | 111 curated 6-letter candidates (including `bolver`), same columns |
-| **Excluded Candidates** | 385 rejected/parked candidates with reasons |
-| **Sources & Method** | Source keys with links, extraction steps, limitations |
-
-All rows start with Status = **Proposed**; use the dropdown to mark **Proposed / Approved / Rejected** and add notes. To update the game after reviewing:
-
-1. Edit `wordlists/Absolverdle_Word_List.xlsx` (or the word data), save and close Excel.
-2. Run:
-   ```powershell
-   python tools/export_wordlists.py
-   ```
-   This reads the workbook, keeps `Proposed` + `Approved` rows (so the MVP works before review is finished), skips `Rejected`/blank/invalid/duplicate rows with warnings, and writes both `wordlists/wordlists.json` (full metadata) and **`static/wordlists.js`** (the compact list the browser imports: word, category, description).
-3. Commit/push the updated `static/wordlists.js` (GitHub Pages refreshes automatically), or refresh your local preview.
-
-Current counts: **110 five-letter** and **111 six-letter** playable/exported words (all Proposed as generated). The live MVP uses only the 5-letter list. Once approved, only Approved rows can be enforced by changing `INCLUDED_STATUSES` in `tools/export_wordlists.py` to `{"approved"}`.
-
-> `tools/build_workbook.py` regenerates the Excel workbook from `tools/wordlist_data.py` and resets manual Status edits. Use it only when rebuilding from source. Normal review is: edit workbook → `export_wordlists.py` → commit. After source data changes you can also run `python tools/build_google_sheet.py` to refresh the Google Sheets copy. `python tools/wordlist_data.py` validates the source data (length, duplicates, description never containing the answer, sources).
-
-### Sources
-
-Sources are recorded per row in the master workbook (keys match `Sources & Method`):
-
-- **Game files (primary):** `ThePlaines.locres` English localization strings from the extracted Absolver content, and the Absolver 3.1 moves list JSON from the modding workspace (`absolver-redux-3.1-moves.json`). `tools/extract_locres.py` produced `research/locres_en_strings.txt`.
-- **Absolver Wiki (Fextralife):** Lore, Bosses, NPCs, Locations, Weapons, Attacks pages.
-- **Official / store pages:** `absolvergame.com`, `sloclap.com`, Steam store page, and the game's own UI/localization text.
-- **Community:** `bolver` (BOLV) from the community name for an Absolver provided by the project owner.
-
-Descriptions are written so they never contain the answer as a word; Absolver-specific evidence is attached to every row.
+The accepted-guess sets are built in `static/game.js`; `validateGuess()` uses the full dictionary in Normal Mode and only curated words in Hard Mode.
 
 ---
 
-## Icon
+## Discord Activity + portal setup (short version)
 
-- `assets/icon.png` — 1024×1024 app icon: BOLV in a 2×2 Wordle-tile grid (B green, O yellow, L gray, V green) on deep Absolverdle green, rounded tiles, bold Baloo 2 letters. `assets/icon_256.png` is a small preview.
-- Regenerate with `python tools/make_icon.py` (Pillow). Font: Baloo 2 (SIL OFL) in `assets/fonts/`; license in `assets/fonts/OFL.txt`.
-- Upload `assets/icon.png` as the Discord application icon and Activity asset.
+Full steps, portal copy, verification/Discovery details and the group-bot backend architecture are in **[`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md)**. In short:
+
+1. Create an app **Absolverdle** in the [Discord Developer Portal](https://discord.com/developers/applications); upload the art from `assets/discord/` (also zipped as `Absolverdle_Discord_Art_Assets.zip`):
+   - App Icon `app-icon-1024.png` (1024×1024)
+   - Cover Image `cover-image-1024x576.png` (1024×576)
+   - Banner `banner-680x240.png` (680×240)
+   - Activity Cover Art `activity-cover-art-1024x576.png` (1024×576)
+   - Activity Background `activity-background-1024x576.png` (1024×576) — plain Absolverdle green + faint triangle texture, no hero art.
+2. Enable **Guild Install + User Install**; add Redirect URI `https://127.0.0.1`.
+3. Put the numeric Application ID in `config.js` as `DISCORD_CLIENT_ID` and push.
+4. Enable **Activities** and supported platforms; set **URL Mapping** `/` → `charliedontcode.github.io/Absolverdle/` (no `https://`; capital A in `Absolverdle` matters). Keep the default **Launch** Entry Point.
+5. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
+6. For **verification / `✔ APP` badge**: complete the portal's **App Verification** checklist (team owner identity check via Stripe, privacy/ToS URLs, support server, description, art), then use **Discovery → Discovery Status** to enable Discovery. Legal pages: `privacy.html` and `terms.html` (live at `https://charliedontcode.github.io/Absolverdle/privacy.html` and `/terms.html`).
+
+### Group results / Play now! / custom image
+
+- **Implemented statically:** `static/group-results.js` — Canvas PNG generator (2× resolution, 1000×432 logical layout → 2000×864 output, 3 player cards with circular avatars/initials and colored 6-row grids), download, Discord-style preview modal, and incoming-webhook posting with generated image + link button **Play now!** (`https://discord.com/activities/<DISCORD_CLIENT_ID>`).
+- **Needs a backend/bot:** application-owned sender with `✔ APP`, live “N others are playing”, mentions, group streaks, one shared auto-updating message, scheduled daily summary, server-rendered images, interactive buttons. See section 4 of `docs/DISCORD_SETUP.md` for the data model, endpoints, free hosting options (e.g. Supabase Edge Functions + `pg_cron`, Cloudflare Workers + D1 + Cron) and checklist.
+
+### Background texture
+
+The site body, studio, privacy/terms pages and the Discord Activity background all use a plain deep green base (`#12231b`) with the same **faint tiled triangle overlay** (`assets/pattern-triangles.webp`, tiled at 560 px, with a ~92–96% dark-green gradient wash) as the Draw a Match site. `tools/make_discord_art.py` generates the 1024×576 Activity background with the same treatment (no busy hero art).
 
 ---
 
 ## Project structure
 
 ```text
-Absolverdle/                       ← static site root (GitHub Pages "main / root")
-├─ index.html                     Activity page (board, keyboard, dialogs)
-├─ config.js                      PUBLIC config: DISCORD_CLIENT_ID only (no secrets)
-├─ .nojekyll                      serve files as-is on GitHub Pages
+Absolverdle/
+├─ index.html                 Activity page (board, keyboard, modes, dialogs)
+├─ studio.html                Demo Lab: word manager + test tools
+├─ privacy.html, terms.html   Legal pages for Discord verification
+├─ config.js                  Public config: DISCORD_CLIENT_ID, DAILY_START_DATE, GROUP_WEBHOOK_URL
 ├─ static/
-│  ├─ app.css                     Absolverdle theme, responsive layout, animations
-│  ├─ app.js                      UI + Discord SDK PKCE sign-in + local API adapter
-│  ├─ game.js                     Wordle scoring, hint schedule, validation, profiles, stats
-│  ├─ pkce.js                     PKCE verifier / S256 challenge helpers
-│  └─ wordlists.js                generated browser word list (Word, Category, Description)
-├─ vendor/sdk/                    vendored @discord/embedded-app-sdk 2.5.0 ESM (+ LICENSE)
-├─ assets/                        BOLV icon + Baloo 2 font + OFL license
+│  ├─ app.css                 Theme (deep green + faint triangle overlay), responsive layout
+│  ├─ app.js                  Activity UI, PKCE Discord sign-in, Daily/Archive/Free, hints, group dialog
+│  ├─ game.js                 Engine: scoring, hints, 5/6 lengths, Daily/Archive/Free, difficulty, stats
+│  ├─ guess-dictionary.js     Normal-mode accepted guesses (generated)
+│  ├─ wordlists.js            Curated words (generated from the workbook; replaceable from Demo Lab)
+│  ├─ word-store.js           Custom-word storage, validation, merge, CSV/wordlists.js export
+│  ├─ group-results.js        Result card canvas renderer + webhook posting
+│  ├─ pkce.js                 PKCE code verifier/challenge helpers
+│  └─ studio.js               Demo Lab logic
+├─ vendor/sdk/                Vendored @discord/embedded-app-sdk 2.5.0 ESM (+ LICENSE)
+├─ assets/
+│  ├─ icon.png                BOLV 2×2 tile app icon (1024×1024)
+│  ├─ pattern-triangles.webp  Faint triangle overlay texture (site + art)
+│  ├─ fonts/                  Baloo 2 (SIL OFL) + license
+│  └─ discord/                Discord portal art (5 PNGs + zip + README + sources)
+├─ docs/                      Screenshots + DISCORD_SETUP.md
 ├─ wordlists/
-│  ├─ Absolverdle_Word_List.xlsx  master approval workbook (evidence, sources, status)
-│  ├─ wordlists.json              full exported metadata (for reference/tooling)
-│  └─ google_sheets/              Google Sheets-ready xlsx + CSV copies
-├─ tools/
-│  ├─ preview.py                  Local static preview only (not needed for hosting)
-│  ├─ extract_locres.py           Localization extraction research helper
-│  ├─ wordlist_data.py            Single source of truth for word data
-│  ├─ build_workbook.py           Builds master Excel review workbook
-│  ├─ export_wordlists.py         Workbook → wordlists.json + static/wordlists.js
-│  ├─ build_google_sheet.py       Builds Google Sheets xlsx + CSVs
-│  └─ make_icon.py                Generates the BOLV icon
-├─ tests/
-│  ├─ test_wordlists.py           Word data, workbook, Google Sheets and export integrity
-│  └─ test_static_site.py         Static-site checks + Playwright engine/UI tests
-├─ docs/                          README screenshots
-├─ research/                      Extracted localization research artifacts
-├─ requirements.txt               Tooling deps (openpyxl, Pillow); site itself needs none
-└─ requirements-dev.txt           Adds Playwright for optional browser tests
+│  ├─ Absolverdle_Word_List.xlsx        Review workbook
+│  ├─ google_sheets/                    Google Sheets copy (xlsx + CSVs)
+│  ├─ dictionaries/                     Wordle 5-letter list + 6-letter English list
+│  └─ wordlists.json                    Exported machine-readable list
+├─ tools/                     extract_locres, wordlist_data, build/export workbook, google sheet,
+│                             build_guess_dictionary, make_icon, make_discord_art, preview
+└─ tests/                     test_wordlists.py, test_static_site.py (Playwright)
 ```
 
-There is no runtime backend, no `main.py`, no `.env` and no database.
+### How the static game works
+
+- `GameStore` (in `static/game.js`) keeps a per-player profile in `localStorage` (`absolverdle.profile.v3.<uid>`): records for Daily/Archive (`daily:<length>:<puzzleNo>`) and Free (`free:<length>`), prefs (length, mode, archive puzzle, difficulty), daily stats per length.
+- Daily answers are deterministic: each length's curated word list is shuffled once with a fixed seed; puzzle #N uses index `(N-1) % count`. Every UTC day increments N; earlier puzzles are the Archive.
+- Only **today's Daily** updates stats/streaks (per length). A streak continues only when yesterday's Daily for that length was also won; missing or losing a day resets it. Archive and Free play never affect daily stats.
+- Inside Discord, `app.js` uses the vendored Embedded App SDK (`ready → authorize with PKCE → token exchange → authenticate`), gets the user's name/avatar, and scopes profiles as `discord:<id>`. Outside Discord (or `?demo=1`) it uses the `guest` profile. Profiles and custom words live in the browser only.
 
 ---
 
@@ -243,41 +164,22 @@ There is no runtime backend, no `main.py`, no `.env` and no database.
 python -m unittest discover -s tests -v
 ```
 
-**21 tests** (18 pure-Python checks + 3 browser tests; browser tests skip automatically if Playwright or Chrome/Edge is missing — install `requirements-dev.txt` to run them):
+- **`tests/test_wordlists.py`** — source data validation, workbook/Google Sheets/JSON/wordlists.js consistency, counts (110 five-letter + 111 six-letter), clues/descriptions don't contain the answer, `bolver` entry, workbook structure and embedded icon.
+- **`tests/test_static_site.py`** — static-site checks (relative paths, config has no secrets, PKCE-only, vendored SDK, guess dictionary counts, portal art dimensions/zip, legal pages, docs) plus headless-Chrome Playwright tests:
+  - JS engine: scoring/duplicate handling, Normal vs Hard Mode validation (Wordle 5-letter and 6-letter dictionaries), custom words in Hard Mode, 5/6 daily determinism, hint schedule (category at guess 3, description at guess 6), daily streaks across simulated days, per-length stats, Archive status/list without stats changes, Free play, persistence;
+  - UI: guest Daily flow with Normal-only guess → Hard rejection → win, Save image download, Copy result, Free play, 6-letter Daily win, Archive modal + archive replay, Back to today, reload persistence, no console errors;
+  - Demo Lab: word validation (duplicate/spoiler), add custom word, custom word accepted in the game in Hard Mode, search/filter, downloads (updated `wordlists.js`, CSV), delete/reset;
+  - Group results dialog: canvas renders, PNG download, webhook input enables posting;
+  - Responsive layout at 1180×760, 980×680, 1024×600, 800×600, 498×746, 390×844, 360×740 (initial, 6-letter and Archive states) and Studio at 390 px.
 
-- **`tests/test_wordlists.py`** — source data validation (lengths, duplicates, categories/sources, description never contains the answer), JSON/workbook consistency (110/111), `bolver` community entry, workbook structure/Description column/data validation/draft text/icon, Google Sheets `.xlsx` + all three CSVs (headers, counts, ordering, category fills), and `static/wordlists.js` matching the workbook export.
-- **`tests/test_static_site.py`** — static file/hosting checks (relative paths for GitHub Pages subpaths, no backend/server files, no secrets in `config.js`, PKCE-only single network call to Discord, no network calls in game engine, hint labels), plus in-browser tests:
-  - **JS engine:** duplicate-aware scoring edge cases, PKCE RFC 7636 vector, hint schedule (locked before guess 3 → category only on guess 3 → locked on guesses 4–5 → category + description on guess 6; skipping category still reveals both), no answer/description leaks in public views, validation/duplicate rejection, free hints, win on 6th try, six-wrong-guesses loss, give-up, streaks/distribution/win rate, localStorage reload persistence, corrupted-storage fallback.
-  - **UI (headless Chrome):** guest flow through guesses 1–6 and both hints, verifying the description never appears in the DOM after the category hint and does appear after the final hint; win overlay, copy result, play again; give-up cancel/confirm; stats/help dialogs and focus return; reload/resume; sidebar hint button; mobile 390×844 layout with no overflow or console errors.
-
-The static site was additionally run from a **`/absolverdle/` subpath** (simulating GitHub Pages project hosting) in headless Chrome, including during screenshot capture, with fonts, icons, modules, OAuth SDK import, hint flow and result card all loading correctly.
-
-The Discord PKCE sign-in path cannot be exercised end-to-end without your real Discord application, but it follows Discord's documented PKCE public-client flow (SDK `authorize` with `code_challenge` → direct token exchange with `code_verifier` → SDK `authenticate`), and the token endpoint's CORS preflight for a GitHub Pages origin was verified. If sign-in fails, the app falls back to the guest Demo session.
-
----
-
-## Configuration reference
-
-Everything configurable is in **`config.js`**:
-
-| Setting | Default | Notes |
-| --- | --- | --- |
-| `DISCORD_CLIENT_ID` | `""` (empty) | Public numeric Application ID from the Discord Developer Portal. Empty or invalid → guest Demo mode only. |
-
-Browser storage keys (per device):
-
-- `absolverdle.profile.v2.guest` — guest Demo active round + stats.
-- `absolverdle.profile.v2.discord:<discord_user_id>` — active round + stats for a Discord user on this browser.
-
-No tokens, cookies or secrets are stored.
+Playwright is optional for running the static-only checks but required for all tests (`pip install -r requirements-dev.txt`; Chrome/Edge must be installed).
 
 ---
 
-## Troubleshooting
+## Credits & licenses
 
-- **Inside Discord it says "playing in demo mode"** — `config.js` has no valid `DISCORD_CLIENT_ID`, or Discord sign-in was cancelled/unavailable. Set the numeric Application ID and push, then fully close and reopen the Activity.
-- **Discord rejects sign-in** — confirm `https://127.0.0.1` is saved under OAuth2 → Redirects for the same application whose Application ID is in `config.js`. If you enabled Public Client, keep PKCE enabled (the site already uses S256 PKCE). Check the console logs forwarded to Discord if you need the exact error.
-- **Activity shows 404 / blank / missing styles** — make sure GitHub Pages is enabled for `main` `/ (root)`, the site is reachable at `https://<user>.github.io/absolverdle/` in a browser (guest demo should load there), and the URL mapping target is `<user>.github.io/absolverdle/` with no `https://` and a trailing slash. GitHub Pages can take a minute to publish after the first deploy or push.
-- **Activity doesn't appear in the shelf** — Developer Mode must be on, the app must be enabled under Activities → Settings with your platform ticked, and only the app owner/team/testers can launch an unpublished build.
-- **Word list edits don't show up** — run `python tools/export_wordlists.py` (updates `static/wordlists.js`), commit and push. Do not run `tools/build_workbook.py` after editing the workbook by hand; it rebuilds from `tools/wordlist_data.py` and resets Statuses.
-- **Stats disappeared** — stats are local to the browser profile/device and are cleared if site data is cleared or a different browser/device is used. Cross-device sync would need an optional backend later.
+- **Absolver** and its lore are © Sloclap / Devolver Digital. Absolverdle is a free, non-commercial fan project and is not affiliated with or endorsed by them or Discord.
+- Embedded App SDK: MIT (Discord) — `vendor/sdk/LICENSE.md`.
+- Baloo 2 font: SIL Open Font License — `assets/fonts/OFL.txt`.
+- Guess dictionaries: Wordle allowed guesses list from `tabatkins/wordle-list`; 6-letter English words from `dwyl/english-words` (see `wordlists/dictionaries/README.md`).
+- BOLV icon and portal art generated for this project (`tools/make_icon.py`, `tools/make_discord_art.py`).

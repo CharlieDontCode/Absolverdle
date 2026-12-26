@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14241c">
+  <meta name="description" content="Absolverdle Demo Lab — add words, test Daily and Archive puzzles, and try the custom group result card.">
+  <title>Demo Lab · Absolverdle</title>
+  <link rel="icon" type="image/png" href="./assets/icon.png">
+  <link rel="stylesheet" href="./static/app.css">
+</head>
+<body class="lab-page">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-icon" src="./assets/icon.png" alt="" width="44" height="44">
+      <div class="brand-text">
+        <h1 class="wordmark">Absolverdle</h1>
+        <span class="brand-sub">Demo Lab · for testing</span>
+      </div>
+      <span class="pill pill-mode">Test site</span>
+    </div>
+    <div class="topbar-right">
+      <a class="btn btn-secondary lab-open-game" href="./?demo=1" target="_blank" rel="noopener">Open game ↗</a>
+      <a class="icon-btn" href="./" aria-label="Back to Absolverdle" title="Back to Absolverdle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6 10v10h12V10"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main class="lab-main">
+    <section class="lab-hero">
+      <div>
+        <span class="lab-kicker">Private testing playground</span>
+        <h2 class="lab-title">Demo Lab &amp; Word Manager</h2>
+        <p class="lab-lead">Add new Absolver words right here in your browser, test the Daily &amp; Archive systems, check today's answers, and download a drop-in word list when you're ready to publish.</p>
+      </div>
+      <div class="lab-hero-actions">
+        <a class="btn btn-primary" href="./?demo=1" target="_blank" rel="noopener">Play the game ↗</a>
+        <a class="btn btn-secondary" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>
+        <a class="btn btn-ghost" href="./terms.html" target="_blank" rel="noopener">Terms</a>
+      </div>
+    </section>
+
+    <div class="lab-grid">
+      <section class="lab-column">
+        <!-- Word manager -->
+        <section class="card lab-card" id="wordManager" aria-labelledby="wordManagerTitle">
+          <div class="lab-card-head">
+            <div>
+              <h3 class="lab-card-title" id="wordManagerTitle">Add a new word</h3>
+              <p class="lab-card-sub">New words are saved locally in this browser and become playable answers/guesses when you open or reload the game tab.</p>
+            </div>
+            <span class="pill" id="wordCounts">Loading…</span>
+          </div>
+
+          <form id="wordForm" class="word-form" novalidate>
+            <div class="word-form-row">
+              <label class="lab-field lab-field-word">
+                <span>Word</span>
+                <input id="newWord" class="text-input" type="text" inputmode="latin" autocomplete="off" spellcheck="false" maxlength="12" placeholder="e.g. kuretz or silan">
+              </label>
+              <label class="lab-field lab-field-len">
+                <span>Length</span>
+                <input id="newLength" class="text-input" type="text" value="Auto" readonly tabindex="-1" aria-label="Detected word length">
+              </label>
+            </div>
+            <label class="lab-field">
+              <span>Category</span>
+              <input id="newCategory" class="text-input" type="text" list="categoryOptions" maxlength="40" placeholder="Pick or type a category">
+              <datalist id="categoryOptions"></datalist>
+            </label>
+            <label class="lab-field">
+              <span>Description <em>(used as the final hint — don't include the answer word itself)</em></span>
+              <textarea id="newDescription" class="text-input text-area" rows="2" maxlength="260" placeholder="e.g. This Marked One's Armband and Belt are named gear; find and defeat her."></textarea>
+            </label>
+            <div id="wordErrors" class="form-errors hidden" role="alert"></div>
+            <div id="wordStatus" class="form-status hidden" role="status"></div>
+            <div class="word-form-actions">
+              <button class="btn btn-primary" type="submit">Add word &amp; use in game</button>
+              <button class="btn btn-ghost" type="button" id="clearFormBtn">Clear form</button>
+            </div>
+          </form>
+
+          <div class="publish-box">
+            <h4>Publish custom words for everyone</h4>
+            <p>Custom words live in <strong>this browser only</strong> until you publish them. Add them here → download the updated <code>wordlists.js</code> → replace <code>static/wordlists.js</code> in your GitHub repo (or send it to your developer). You can also export CSV for Google Sheets / the workbook.</p>
+            <div class="export-actions">
+              <button class="btn btn-secondary" type="button" id="exportJsBtn">Download updated wordlists.js</button>
+              <button class="btn btn-secondary" type="button" id="exportCsvBtn">Download CSV</button>
+              <button class="btn btn-ghost" type="button" id="copyCsvBtn">Copy CSV</button>
+              <button class="btn btn-ghost danger-text" type="button" id="resetCustomBtn">Reset custom words</button>
+            </div>
+            <p id="exportStatus" class="form-status hidden" role="status"></p>
+          </div>
+        </section>
+
+        <!-- Word browser -->
+        <section class="card lab-card" aria-labelledby="wordListTitle">
+          <div class="lab-card-head">
+            <div>
+              <h3 class="lab-card-title" id="wordListTitle">Word list</h3>
+              <p class="lab-card-sub">Search the bundled Absolverdle words plus everything you've added.</p>
+            </div>
+          </div>
+          <div class="word-filters">
+            <input id="wordSearch" class="text-input" type="search" placeholder="Search words, categories or descriptions…" aria-label="Search words">
+            <select id="wordFilterLength" class="text-input select-input" aria-label="Filter by length">
+              <option value="all">All lengths</option>
+              <option value="5">5 letters</option>
+              <option value="6">6 letters</option>
+            </select>
+            <select id="wordFilterSource" class="text-input select-input" aria-label="Filter by source">
+              <option value="all">All sources</option>
+              <option value="bundled">Bundled</option>
+              <option value="custom">Custom only</option>
+            </select>
+          </div>
+          <p id="wordListCount" class="lab-muted"></p>
+          <div class="word-table-wrap">
+            <table class="word-table">
+              <thead>
+                <tr><th>Word</th><th>Len</th><th>Category</th><th>Description</th><th>Source</th></tr>
+              </thead>
+              <tbody id="wordTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <aside class="lab-column lab-side">
+        <!-- Test tools -->
+        <section class="card lab-card" aria-labelledby="testToolsTitle">
+          <h3 class="lab-card-title" id="testToolsTitle">Test tools</h3>
+          <div class="lab-info-list">
+            <div class="lab-info-row"><span>Today (UTC)</span><strong id="labTodayDate">…</strong></div>
+            <div class="lab-info-row"><span>Daily puzzle</span><strong id="labTodayPuzzle">…</strong></div>
+            <div class="lab-info-row"><span>Archive size</span><strong id="labArchiveSize">…</strong></div>
+            <div class="lab-info-row"><span>Daily #1 date</span><strong id="labStartDate">…</strong></div>
+          </div>
+          <div class="answer-peek">
+            <h4>Today's answers <span>(owner peek — don't spoil yourself)</span></h4>
+            <div class="answer-peek-row"><span class="mini-tile sm answer-green">5</span><code id="labAnswer5">…</code><button class="btn btn-ghost btn-mini" type="button" data-copy-target="labAnswer5">Copy</button></div>
+            <div class="answer-peek-row"><span class="mini-tile sm answer-yellow">6</span><code id="labAnswer6">…</code><button class="btn btn-ghost btn-mini" type="button" data-copy-target="labAnswer6">Copy</button></div>
+          </div>
+          <div class="lab-test-links">
+            <a class="btn btn-secondary btn-block" href="./?demo=1" target="_blank" rel="noopener">Open game (Normal mode) ↗</a>
+            <p class="lab-small">Game modes to try: <strong>Daily</strong>, <strong>Archive</strong>, <strong>Free play</strong>, <strong>5 / 6 letters</strong> and the <strong>Normal / Hard Mode</strong> toggle (Normal accepts the Wordle dictionary; Hard accepts only Absolverdle list words).</p>
+          </div>
+        </section>
+
+        <!-- Local data -->
+        <section class="card lab-card" aria-labelledby="localDataTitle">
+          <h3 class="lab-card-title" id="localDataTitle">Your local test data</h3>
+          <div class="lab-info-list" id="profileSummary"></div>
+          <div class="lab-data-actions">
+            <button class="btn btn-secondary btn-block" type="button" id="reloadLabBtn">Refresh lab data</button>
+            <button class="btn btn-ghost btn-block danger-text" type="button" id="resetProgressBtn">Reset player progress (keep custom words)</button>
+            <button class="btn btn-ghost btn-block danger-text" type="button" id="resetEverythingBtn">Reset everything in this browser</button>
+          </div>
+          <p class="lab-small">Player progress, custom words and the saved webhook URL are stored only in this browser's localStorage. Resetting custom words may change which word appears on a given Daily puzzle (answers are picked deterministically from the active list).</p>
+        </section>
+
+        <!-- Group results -->
+        <section class="card lab-card" aria-labelledby="labGroupTitle">
+          <h3 class="lab-card-title" id="labGroupTitle">Group results &amp; custom image</h3>
+          <p class="lab-card-sub">In the game, finish a round or click the <strong>Group results</strong> icon in the top bar to:</p>
+          <ul class="lab-list">
+            <li>Preview a Wordle-style <strong>custom result image</strong> with three player cards.</li>
+            <li><strong>Download the PNG</strong> card.</li>
+            <li>Post a demo snapshot to a Discord channel through an incoming <strong>webhook</strong>, with a blue <strong>Play now!</strong> link button.</li>
+          </ul>
+          <p class="lab-small">A static site can't post as a verified APP bot or auto-update one shared group message. For the full Wordle-style setup (bot/backend, mentions, daily summary, image generation, verification), read the <a href="https://github.com/CharlieDontCode/Absolverdle/blob/main/docs/DISCORD_SETUP.md" target="_blank" rel="noopener">Discord setup guide</a>.</p>
+        </section>
+
+        <!-- Help -->
+        <section class="card lab-card" aria-labelledby="labHelpTitle">
+          <h3 class="lab-card-title" id="labHelpTitle">Quick reference</h3>
+          <ul class="lab-list">
+            <li><strong>Normal mode (default):</strong> accepts curated Absolverdle words + Wordle allowed-guess list (5 letters) or a 6-letter English dictionary.</li>
+            <li><strong>Hard Mode:</strong> accepts only curated Absolverdle words.</li>
+            <li><strong>Daily:</strong> deterministic 5- and 6-letter puzzle per UTC day; stats &amp; streak count only today's Daily.</li>
+            <li><strong>Archive:</strong> replay past Daily puzzles; stored separately from stats.</li>
+            <li><strong>Hints:</strong> guess 3 unlocks category only; final guess (6) unlocks full description.</li>
+          </ul>
+          <div class="lab-doc-links">
+            <a href="./README.md" target="_blank" rel="noopener">README</a>
+            <a href="./privacy.html" target="_blank" rel="noopener">Privacy</a>
+            <a href="./terms.html" target="_blank" rel="noopener">Terms</a>
+            <a href="https://github.com/CharlieDontCode/Absolverdle" target="_blank" rel="noopener">GitHub repo</a>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="lab-toast hidden" role="status" aria-live="polite"></div>
+
+  <noscript><div class="screen"><div class="loading-card"><h1 class="hero-title">Demo Lab</h1><p class="hero-note">The Demo Lab needs JavaScript enabled.</p></div></div></noscript>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./static/studio.js"></script>
+</body>
+</html>

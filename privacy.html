@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14241c">
+  <title>Privacy Policy · Absolverdle</title>
+  <link rel="icon" type="image/png" href="./assets/icon.png">
+  <style>
+    :root { color-scheme: dark; --text:#f4f1e8; --soft:#c3cec7; --muted:#93a59a; --green:#7fc578; --line:rgba(255,255,255,.1); }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; padding:32px 18px 56px; color:var(--text); font:16px/1.65 "Segoe UI",system-ui,-apple-system,sans-serif;
+      background-color:#12231b; background-image: radial-gradient(900px 520px at 10% -10%, rgba(106,170,100,.2), transparent 64%), radial-gradient(820px 520px at 106% 2%, rgba(201,180,88,.09), transparent 60%), linear-gradient(rgba(18,35,27,.925), rgba(15,29,22,.96)), url("./assets/pattern-triangles.webp"); background-size:auto,auto,auto,560px 560px; background-repeat:no-repeat,no-repeat,no-repeat,repeat; }
+    main { max-width: 760px; margin: 0 auto; background: rgba(255,255,255,.045); border: 1px solid var(--line); border-radius: 22px; padding: clamp(22px, 5vw, 44px); box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+    .brand { display:flex; align-items:center; gap:12px; margin-bottom: 26px; text-decoration:none; color:inherit; }
+    .brand img { width:46px; height:46px; border-radius:12px; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+    .brand span { font-family: "Baloo 2", "Segoe UI", sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; }
+    h1 { font-family: "Baloo 2", "Segoe UI", sans-serif; font-size: clamp(30px, 6vw, 40px); line-height:1.1; margin: 0 0 6px; }
+    h2 { font-family: "Baloo 2", "Segoe UI", sans-serif; font-size: 21px; margin: 28px 0 8px; color:#fff; }
+    p, li { color: var(--soft); }
+    ul { padding-left: 22px; }
+    a { color: var(--green); }
+    .updated { color: var(--muted); font-size: 13.5px; margin: 0 0 22px; }
+    .note { margin-top: 28px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(201,180,88,.28); background: rgba(201,180,88,.09); color: #f1e5b8; font-size: 14px; }
+    footer { max-width: 760px; margin: 18px auto 0; text-align: center; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--soft); }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="./"><img src="./assets/icon.png" alt="Absolverdle BOLV icon"><span>Absolverdle</span></a>
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: December 26, 2026</p>
+
+    <p>Absolverdle is a free, fan-made word puzzle built as a Discord Activity and as a static website. This policy explains what information the app uses when you play. Absolverdle is not affiliated with, endorsed by, or sponsored by Sloclap or Devolver Digital.</p>
+
+    <h2>Information Absolverdle uses</h2>
+    <ul>
+      <li><strong>Discord sign-in (optional).</strong> When you open Absolverdle inside Discord, Discord asks you to authorize the <code>identify</code> and <code>guilds</code> scopes. We use your Discord user ID, username, display name, avatar image and (if available) the name of the voice channel you launched the Activity from to show your player chip and save your progress on this device. Absolverdle exchanges the authorization code directly with Discord using PKCE; no client secret or Absolverdle account is involved.</li>
+      <li><strong>Gameplay data.</strong> Your guesses, puzzle progress and statistics are stored locally in your browser (<code>localStorage</code>), keyed to your guest session or Discord user ID. They are not uploaded to an Absolverdle server.</li>
+      <li><strong>Guest / demo mode.</strong> In a normal browser tab, or if Discord sign-in is unavailable, Absolverdle creates a random guest session stored in your browser. No Discord account information is used in demo mode.</li>
+      <li><strong>Optional group sharing.</strong> If you explicitly post results to a Discord channel (for example through a server webhook or a group board you join), the display name, avatar, score and result grid you choose to share are sent to that Discord channel and are visible to members of that channel. Discord processes that information under its own Privacy Policy.</li>
+      <li><strong>Hosting logs.</strong> The site is served by GitHub Pages. GitHub may process standard technical information such as IP address and browser request headers to deliver the site, as described in GitHub's privacy statement.</li>
+    </ul>
+
+    <h2>What Absolverdle does not do</h2>
+    <ul>
+      <li>We do not sell, rent or share your personal information for advertising.</li>
+      <li>We do not store your Discord access token in <code>localStorage</code> or send it to an Absolverdle server; it stays in page memory during the Activity session.</li>
+      <li>We do not collect your email address, password, contacts, messages or precise location.</li>
+      <li>We do not use advertising cookies or third-party analytics trackers.</li>
+    </ul>
+
+    <h2>Where information is stored</h2>
+    <ul>
+      <li><strong>In your browser:</strong> game progress, preferences, statistics and any optional group-board code are saved in <code>localStorage</code> for this site. Clearing site data in your browser removes them.</li>
+      <li><strong>Discord:</strong> sign-in happens through Discord, and any message you post through Discord (including an Activity launch or group result message) is stored by Discord.</li>
+    </ul>
+
+    <h2>Your choices and deletion</h2>
+    <ul>
+      <li>Clear your browser's site data for this page to delete local Absolverdle progress and statistics.</li>
+      <li>Avoid using the optional group sharing features if you do not want your display name, avatar or result grid posted in a Discord channel.</li>
+      <li>You can revoke Absolverdle's access at any time in your Discord account's Authorized Apps settings.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Absolverdle is intended for people who meet Discord's minimum age requirement in their country (at least 13 years old, or older where required). It is not directed at children under 13.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>If the app's features change, this page will be updated and the date at the top will change. Material changes will be reflected on this page before the related feature is made available.</p>
+
+    <h2>Contact</h2>
+    <p>Questions or requests about privacy can be sent to <a href="mailto:minecraft7758258@gmail.com">minecraft7758258@gmail.com</a> or through the Absolverdle support server linked from the app's Discord listing.</p>
+
+    <div class="note">Absolverdle is an unofficial fan project. Absolver and its related names and imagery belong to Sloclap and Devolver Digital. Word definitions and clues were written for this game from publicly available and game-file research.</div>
+  </main>
+  <footer><a href="./">Play Absolverdle</a> · <a href="./terms.html">Terms of Service</a></footer>
+</body>
+</html>

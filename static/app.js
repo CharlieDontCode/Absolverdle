@@ -1,15 +1,41 @@
 import { DiscordSDK } from "../vendor/sdk/output/index.mjs";
-import { GameStore, GameError, WORD_LENGTH, MAX_GUESSES, CATEGORY_HINT_GUESS, FINAL_HINT_GUESS } from "./game.js";
-import { WORDS } from "./wordlists.js";
+import {
+  GameStore,
+  GameError,
+  WORD_LENGTH,
+  MAX_GUESSES,
+  CATEGORY_HINT_GUESS,
+  FINAL_HINT_GUESS,
+  DEFAULT_DAILY_START_DATE,
+  normalizeDateKey,
+  formatDateLabel,
+} from "./game.js";
+import { WORDS, WORDLIST_META } from "./wordlists.js";
 import { createCodeVerifier, createCodeChallenge } from "./pkce.js";
+import { loadCustomWords, mergeWordLists, CUSTOM_WORDS_KEY } from "./word-store.js";
+import { GUESS_WORDS } from "./guess-dictionary.js";
+import {
+  renderGroupCard,
+  canvasToBlob,
+  downloadBlob,
+  demoPlayers,
+  playerFromGame,
+  buildGroupMessagePayload,
+  buildPlayNowUrl,
+  postGroupResult,
+  parseWebhookUrl,
+  webhookUrlFromConfigOrStorage,
+  WEBHOOK_STORAGE_KEY,
+} from "./group-results.js";
 
-/* Absolverdle Discord Activity frontend ? fully static, zero-server.
+/* Absolverdle Discord Activity frontend - fully static, zero-server.
  * - Inside Discord: Embedded App SDK + OAuth2 PKCE; the authorization code is
  *   exchanged directly with Discord using a one-time code_verifier. No client
  *   secret and no backend are needed.
  * - Standalone browser / ?demo=1: guest Demo mode.
- * - Game rules, answers, validation, profiles and stats run locally in the
- *   browser (static/game.js); profiles are saved in localStorage per player.
+ * - Game rules, answers, validation, profiles, daily/archive selection and stats
+ *   run locally in the browser (static/game.js); profiles are saved in
+ *   localStorage per player. Custom words from studio.html are merged in.
  */
 
 const REVEAL_STAGGER_MS = 130;
@@ -21,6 +47,7 @@ const ICONS = {
   flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2.2 4L16 12H5"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>',
   copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   voice: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6M8 6v12M12 4v16M16 7v10M20 10v4"/></svg>',
   backspace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z"/><path d="m12 9.5 5 5M17 9.5l-5 5"/></svg>',
@@ -48,6 +75,9 @@ const state = {
   user: null,
   game: null,
   stats: null,
+  view: { length: 5, mode: "daily", archivePuzzleNo: null },
+  difficulty: "normal", // "normal" = curated + Wordle dictionary guesses; "hard" = curated only
+  today: { puzzleNo: 1, date: "", today: "", archiveCount: 0 },
   typed: "",
   feedback: null, // { text, tone: "info" | "error" | "success" | "hint" }
   requestInFlight: false,
@@ -58,6 +88,10 @@ const state = {
   channelName: null,
   fallbackNotice: null,
   booted: false,
+  customWordCount: 0,
+  archiveModalLength: 5,
+  groupPosting: false,
+  groupPreviewPlayers: [],
 };
 
 let keyButtons = new Map();
@@ -111,6 +145,10 @@ function setLoadingText(text) {
   if (el) el.textContent = text;
 }
 
+function siteUrl() {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 function loadConfig() {
   const raw = window.ABSOLDERDLE_CONFIG && typeof window.ABSOLDERDLE_CONFIG === "object" ? window.ABSOLDERDLE_CONFIG : {};
   const rawId = String(raw.DISCORD_CLIENT_ID || "").trim();
@@ -118,6 +156,8 @@ function loadConfig() {
   if (rawId && !clientId) {
     console.warn("Ignoring DISCORD_CLIENT_ID in config.js: it must be the numeric Application ID from the Discord Developer Portal.");
   }
+  const dailyStart = normalizeDateKey(String(raw.DAILY_START_DATE || "").trim()) || DEFAULT_DAILY_START_DATE;
+  const webhook = String(raw.GROUP_WEBHOOK_URL || "").trim();
   return {
     client_id: clientId,
     guest_enabled: true,
@@ -126,6 +166,9 @@ function loadConfig() {
     category_hint_guess: CATEGORY_HINT_GUESS,
     final_hint_guess: FINAL_HINT_GUESS,
     playable_words: Array.isArray(WORDS["5"]) ? WORDS["5"].length : 0,
+    playable_words_6: Array.isArray(WORDS["6"]) ? WORDS["6"].length : 0,
+    daily_start_date: dailyStart,
+    group_webhook_url: parseWebhookUrl(webhook) ? webhook : "",
   };
 }
 
@@ -140,29 +183,46 @@ function isDiscordActivityContext() {
   );
 }
 
+function normalizeClientView(view) {
+  const length = Number(view && view.length) === 6 ? 6 : 5;
+  const mode = ["daily", "free", "archive"].includes(view && view.mode) ? view.mode : "daily";
+  const n = Number(view && view.archivePuzzleNo);
+  return { length, mode, archivePuzzleNo: mode === "archive" && Number.isInteger(n) && n > 0 ? n : null };
+}
+
 /* ----------------------------------------------------------- local backend */
 
-/** In-browser stand-in for the former HTTP API. Mirrors the same /api/* actions. */
+/** In-browser stand-in for the former HTTP API, backed by GameStore. */
 async function api(path, { body } = {}) {
   const uid = state.user && state.user.id;
   if (!uid || !state.store) throw new GameError("Not signed in.", 401);
+  const absorb = (res) => {
+    if (res && res.view) state.view = res.view;
+    if (res && res.today) state.today = { ...state.today, ...res.today };
+    return res;
+  };
   switch (path) {
     case "/api/state": {
-      const res = state.store.getState(uid);
+      const res = absorb(state.store.getState(uid, state.view));
       return { user: state.user, mode: state.mode, ...res };
     }
     case "/api/game/new": {
-      const res = state.store.newGame(uid);
+      const res = absorb(state.store.newGame(uid, state.view));
       return { user: state.user, ...res };
     }
     case "/api/game/guess": {
       if (!body || typeof body.guess !== "string") throw new GameError("Missing guess.", 400);
-      return state.store.submitGuess(uid, body.guess);
+      return absorb(state.store.submitGuess(uid, body.guess, state.view));
     }
     case "/api/game/hint":
-      return state.store.useHint(uid);
+      return absorb(state.store.useHint(uid, state.view));
     case "/api/game/giveup":
-      return state.store.giveUp(uid);
+      return absorb(state.store.giveUp(uid, state.view));
+    case "/api/difficulty": {
+      const res = state.store.setDifficulty(uid, body && body.difficulty);
+      state.difficulty = res.difficulty;
+      return res;
+    }
     default:
       throw new GameError("Not found.", 404);
   }
@@ -170,13 +230,12 @@ async function api(path, { body } = {}) {
 
 /* ------------------------------------------------------------------- auth */
 
-/** Discord Activity sign-in via OAuth2 Authorization Code + PKCE (S256).
- *  PKCE lets any Discord application exchange the SDK's code without a client secret. */
+/** Discord Activity sign-in via OAuth2 Authorization Code + PKCE (S256). */
 async function connectDiscord() {
   const clientId = state.config.client_id;
   const sdk = new DiscordSDK(clientId);
   await withTimeout(sdk.ready(), 15000, "Discord did not respond in time. Close and reopen the Activity.");
-  setLoadingText("Waiting for Discord authorization?");
+  setLoadingText("Waiting for Discord authorization…");
 
   const verifier = createCodeVerifier();
   const challenge = await createCodeChallenge(verifier);
@@ -191,7 +250,7 @@ async function connectDiscord() {
   });
   if (!authz || !authz.code) throw new Error("Discord authorization was cancelled.");
 
-  setLoadingText("Finishing sign-in?");
+  setLoadingText("Finishing sign-in…");
   let response;
   let tokenData = null;
   try {
@@ -229,7 +288,6 @@ async function connectDiscord() {
   state.user = { id: `discord:${du.id}`, display_name: displayName, avatar_url: avatarUrl, mode: "discord" };
   state.channelName = null;
 
-  // Best-effort: show the voice channel name from the SDK.
   if (sdk.channelId && sdk.guildId) {
     try {
       const channel = await withTimeout(
@@ -250,15 +308,26 @@ function connectGuest() {
   state.channelName = null;
 }
 
-async function loadInitialState() {
-  const res = state.store.getState(state.user.id);
-  state.stats = res.stats;
+/** Load a view: Daily/Archive show the current record (even if finished); Free play
+ *  always resumes an active free round or starts a fresh random one. */
+async function loadView(view) {
+  state.view = normalizeClientView(view);
+  state.typed = "";
+  state.feedback = null;
+  state.revealing = false;
+  state.animatedRow = null;
+  window.clearTimeout(state.revealTimer);
+  const res = await api("/api/game/new", { method: "POST" });
   state.game = res.game;
-  if (!state.game) {
-    const created = state.store.newGame(state.user.id);
-    state.game = created.game;
-    state.stats = created.stats;
-  }
+  state.stats = res.stats;
+  if (res.view) state.view = res.view;
+  if (res.today) state.today = { ...state.today, ...res.today };
+}
+
+async function loadInitialState() {
+  const prefs = state.store.getPrefs(state.user.id);
+  state.difficulty = prefs.difficulty === "hard" ? "hard" : "normal";
+  await loadView(prefs);
 }
 
 /* ------------------------------------------------------------- boot / fatal */
@@ -270,7 +339,16 @@ async function boot() {
 
   state.config = loadConfig();
   try {
-    state.store = new GameStore({ words: WORDS, storage: browserStorage() });
+    const storage = browserStorage();
+    const custom = loadCustomWords(storage);
+    const merged = mergeWordLists(WORDS, custom);
+    state.customWordCount = custom.length;
+    state.store = new GameStore({
+      words: merged,
+      dictionary: GUESS_WORDS,
+      storage,
+      dailyStartDate: state.config.daily_start_date,
+    });
   } catch (err) {
     console.error("Could not initialise Absolverdle:", err);
     showFatal("The word list could not be loaded. Reload the page to try again.", false);
@@ -283,20 +361,20 @@ async function boot() {
 
   try {
     if (inDiscord && !forcedDemo && state.config.client_id) {
-      setLoadingText("Signing in with Discord?");
+      setLoadingText("Signing in with Discord…");
       try {
         await connectDiscord();
       } catch (err) {
         console.warn("Discord sign-in failed, falling back to demo mode:", err);
-        state.fallbackNotice = "Discord sign-in is unavailable right now ? playing in demo mode.";
-        setLoadingText("Starting demo mode?");
+        state.fallbackNotice = "Discord sign-in is unavailable right now — playing in demo mode.";
+        setLoadingText("Starting demo mode…");
         connectGuest();
       }
     } else {
       if (inDiscord && !forcedDemo && !state.config.client_id) {
-        state.fallbackNotice = "Discord sign-in isn't configured yet ? playing in demo mode.";
+        state.fallbackNotice = "Discord sign-in isn't configured yet — playing in demo mode.";
       }
-      setLoadingText("Preparing your board?");
+      setLoadingText("Preparing your board…");
       connectGuest();
     }
     await loadInitialState();
@@ -314,6 +392,19 @@ async function boot() {
     state.feedback = { text: state.fallbackNotice, tone: "hint" };
     renderMessage();
   }
+  // Refresh the Daily puzzle automatically if the page stays open past UTC midnight.
+  window.setInterval(() => {
+    if (!state.booted || !state.store || document.querySelector("dialog[open]")) return;
+    const nowToday = state.store.todayInfo().puzzleNo;
+    if (state.today.puzzleNo !== nowToday) {
+      if (state.view.mode === "daily") {
+        switchView({ mode: "daily", archivePuzzleNo: null }).catch(() => {});
+      } else {
+        state.today = { ...state.today, ...state.store.todayInfo() };
+        renderModeBar();
+      }
+    }
+  }, 60000);
 }
 
 function showFatal(message, demoAvailable) {
@@ -332,7 +423,13 @@ function handleSessionLost() {
   showFatal("Something went wrong. Press Try again to reload Absolverdle.", false);
 }
 
-/* ------------------------------------------------------------------ render */
+/* ----------------------------------------------------------- view helpers */
+
+function currentLength() {
+  const fromGame = state.game && Number(state.game.word_length);
+  if (fromGame === 5 || fromGame === 6) return fromGame;
+  return Number(state.view.length) === 6 ? 6 : 5;
+}
 
 function isLocked() {
   return state.requestInFlight || state.revealing;
@@ -340,6 +437,24 @@ function isLocked() {
 
 function isResultVisible() {
   return Boolean(state.game && state.game.finished && !state.revealing);
+}
+
+function isTodayDaily(game = state.game) {
+  return Boolean(game && game.mode === "daily" && state.view.mode === "daily" && game.puzzle_no === state.today.puzzleNo);
+}
+
+/** What the primary button on the result card should do next. */
+function primaryActionFor(game = state.game) {
+  if (state.view.mode === "archive") return { type: "today", label: "Back to today" };
+  if (game && game.mode === "free") return { type: "free-new", label: "Play again" };
+  return { type: "free", label: "Free play" };
+}
+
+function afterFinishHintText() {
+  const action = primaryActionFor();
+  if (state.view.mode === "archive") return "This archive round is complete. Press <strong>Back to today</strong> to return to the Daily puzzle.";
+  if (state.game && state.game.mode === "free") return "Free play round complete. Press <strong>Play again</strong> for a fresh random word.";
+  return "Today's puzzle is complete. Press <strong>Free play</strong> for unlimited random words, or come back tomorrow for the next Daily.";
 }
 
 function hintUnlockGuess(tier) {
@@ -389,8 +504,11 @@ function hintButtonInfo(game) {
   };
 }
 
+/* ------------------------------------------------------------------ render */
+
 function renderAll({ animateRow = null, popCol = null } = {}) {
   renderHeader();
+  renderModeBar();
   renderBoard({ animateRow, popCol });
   renderHintBanner();
   renderResult();
@@ -432,14 +550,72 @@ function renderHeader() {
   }
 }
 
+function renderModeBar() {
+  const length = currentLength();
+  const mode = state.view.mode || "daily";
+  const locked = isLocked();
+  document.querySelectorAll("#lengthToggle .seg-btn").forEach((btn) => {
+    const active = Number(btn.dataset.length) === length;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    btn.disabled = locked;
+  });
+  document.querySelectorAll("#modeToggle .seg-btn").forEach((btn) => {
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    btn.disabled = locked;
+  });
+  const dailyBtn = $("#dailyModeBtn");
+  if (dailyBtn) dailyBtn.textContent = `Daily #${state.today.puzzleNo ?? "…"}`;
+  const freeBtn = $("#freeModeBtn");
+  if (freeBtn) freeBtn.innerHTML = `Free<span class="seg-long"> play</span>`;
+  const topPill = $("#topModePill");
+  if (topPill) {
+    if (mode === "archive" && state.view.archivePuzzleNo) topPill.textContent = `Archive #${state.view.archivePuzzleNo}`;
+    else if (mode === "free") topPill.textContent = "Free play";
+    else topPill.textContent = `Daily #${state.today.puzzleNo ?? "…"}`;
+  }
+  const diffBtn = $("#difficultyBtn");
+  if (diffBtn) {
+    const hard = state.difficulty === "hard";
+    diffBtn.dataset.mode = hard ? "hard" : "normal";
+    diffBtn.innerHTML = hard ? 'Hard<span class="seg-long"> Mode</span>' : "Normal";
+    diffBtn.setAttribute("aria-pressed", hard ? "true" : "false");
+    diffBtn.title = hard
+      ? "Guess mode: Hard Mode — only curated Absolverdle words are accepted. Click for Normal mode."
+      : "Guess mode: Normal — Wordle dictionary words are accepted. Click for Hard Mode (Absolverdle words only).";
+    diffBtn.setAttribute("aria-label", hard ? "Guess mode: Hard Mode. Switch to Normal mode." : "Guess mode: Normal. Switch to Hard Mode.");
+    diffBtn.disabled = locked;
+  }
+  const archiveVisible = Boolean(mode === "archive" && state.view.archivePuzzleNo && state.game && state.game.puzzle_no);
+  const appEl = $("#app");
+  if (appEl) appEl.classList.toggle("has-subbar", archiveVisible);
+  const banner = $("#archiveBanner");
+  if (banner) {
+    if (archiveVisible) {
+      banner.innerHTML = `
+        <span class="archive-kicker">Archive</span>
+        <span class="archive-info">Puzzle #${state.game.puzzle_no} · ${esc(formatDateLabel(state.game.puzzle_date))} · ${length} letters</span>
+        <button type="button" class="archive-back" id="backToTodayBtn" ${locked ? "disabled" : ""}>Back to today</button>`;
+      banner.classList.remove("hidden");
+    } else {
+      banner.classList.add("hidden");
+      banner.innerHTML = "";
+    }
+  }
+}
+
 function renderBoard({ animateRow = null, popCol = null } = {}) {
   const game = state.game;
   const board = $("#board");
   if (!game || !board) return;
-  const length = game.word_length || WORD_LENGTH;
+  const length = game.word_length || currentLength();
   const totalRows = game.max_guesses || MAX_GUESSES;
   const showingResult = isResultVisible();
   const fragment = document.createDocumentFragment();
+  board.style.setProperty("--cols", String(length));
+  board.dataset.length = String(length);
 
   for (let r = 0; r < totalRows; r += 1) {
     const rowEl = document.createElement("div");
@@ -522,6 +698,17 @@ function renderHintBanner() {
   el.classList.remove("hidden");
 }
 
+function resultContextLine() {
+  const game = state.game;
+  if (!game) return "";
+  const length = game.word_length || 5;
+  if (game.mode === "daily" && game.puzzle_no) {
+    const label = state.view.mode === "archive" ? "Archive" : "Daily";
+    return `${label} #${game.puzzle_no} · ${length} letters · ${formatDateLabel(game.puzzle_date)}`;
+  }
+  return `Free play · ${length} letters`;
+}
+
 function renderResult() {
   const panel = $("#resultPanel");
   if (!panel) return;
@@ -550,10 +737,11 @@ function renderResult() {
     .map((ch) => `<span class="answer-tile">${esc(ch.toUpperCase())}</span>`)
     .join("");
   const upperAnswer = String(answer.word || "").toUpperCase();
+  const primary = primaryActionFor(game);
 
   panel.innerHTML = `
     <div class="result-card" data-result="${won ? "won" : "lost"}">
-      <span class="result-kicker">${won ? ICONS.check : ICONS.flag}<span>${esc(kicker)}</span></span>
+      <span class="result-kicker">${won ? ICONS.check : ICONS.flag}<span>${esc(resultContextLine())}</span></span>
       <h2 class="result-title">${esc(title)}</h2>
       <div class="result-answer" role="img" aria-label="Answer: ${esc(upperAnswer)}">${tiles}</div>
       <p class="result-clue">
@@ -561,16 +749,19 @@ function renderResult() {
         <span>${esc(answer.description)}</span>
       </p>
       <div class="result-actions">
-        <button class="btn btn-primary" type="button" id="playAgainBtn">${ICONS.refresh}<span>Play again</span></button>
+        <button class="btn btn-primary" type="button" id="playAgainBtn">${ICONS.refresh}<span>${esc(primary.label)}</span></button>
         <button class="btn btn-secondary" type="button" id="copyBtn">${ICONS.copy}<span>Copy result</span></button>
+        <button class="btn btn-secondary" type="button" id="saveImageBtn">${ICONS.image}<span>Save image</span></button>
       </div>
     </div>`;
   panel.classList.remove("hidden");
 
   const againBtn = panel.querySelector("#playAgainBtn");
   const copyBtn = panel.querySelector("#copyBtn");
+  const imageBtn = panel.querySelector("#saveImageBtn");
   if (againBtn) againBtn.addEventListener("click", playAgain);
   if (copyBtn) copyBtn.addEventListener("click", copyResult);
+  if (imageBtn) imageBtn.addEventListener("click", downloadMyResultImage);
 }
 
 function renderMessage() {
@@ -658,10 +849,10 @@ function renderKeyboard() {
 function statGridHtml(stats) {
   const labels = ["Played", "Win %", "Streak", "Max"];
   const titles = [
-    "Rounds finished",
-    "Percentage of rounds won",
-    "Current win streak",
-    "Best win streak",
+    "Daily rounds finished",
+    "Percentage of daily rounds won",
+    "Current daily win streak",
+    "Best daily win streak",
   ];
   const values = [
     Number(stats.played || 0),
@@ -681,7 +872,7 @@ function distributionHtml(stats, game) {
   const dist = stats.guess_distribution || {};
   const counts = [1, 2, 3, 4, 5, 6].map((guess) => Number(dist[String(guess)] || 0));
   const maxCount = Math.max(1, ...counts);
-  const currentRow = game && game.finished && game.won ? game.guesses_used : null;
+  const currentRow = game && game.finished && game.won && isTodayDaily(game) ? game.guesses_used : null;
   const rows = counts
     .map((count, index) => {
       const guessNo = index + 1;
@@ -701,16 +892,17 @@ function distributionHtml(stats, game) {
 function renderSidePanel() {
   const stats = state.stats || emptyStats();
   const game = state.game;
+  const length = currentLength();
   const sideStats = $("#sideStats");
   if (sideStats) {
     const note = stats.played
-      ? "Your wins grouped by how many guesses they took."
-      : "Win a round to start filling your distribution.";
+      ? "Only today's Daily puzzles add to stats and streaks."
+      : "Finish today's Daily puzzle to start your stats and streak.";
     sideStats.innerHTML = `
-      <h2 class="card-title">${ICONS.chart}<span>Your stats</span></h2>
+      <h2 class="card-title">${ICONS.chart}<span>Daily stats · ${length} letters</span></h2>
       ${statGridHtml(stats)}
       ${distributionHtml(stats, game)}
-      <p class="dist-note">${note}</p>`;
+      <p class="dist-note">${stats.played ? "Only Daily puzzles add to stats and streaks." : "Win today's Daily to start your distribution."}</p>`;
   }
 
   const sideHint = $("#sideHint");
@@ -720,7 +912,7 @@ function renderSidePanel() {
     const busy = state.busyAction === "hint" ? "Revealing…" : null;
     let inner = `<h2 class="card-title">${ICONS.bulb}<span>Hint</span></h2>`;
     if (game && game.finished && !state.revealing) {
-      inner += `<p class="side-hint-text">This round is complete. Press <strong>Play again</strong> on the board for a fresh word.</p>`;
+      inner += `<p class="side-hint-text">${afterFinishHintText()}</p>`;
     } else if (game && game.hint_level >= 2 && game.hint && game.hint.description) {
       inner += `
         <div class="side-hint-revealed">
@@ -760,6 +952,7 @@ function renderSidePanel() {
 function renderLegend() {
   const legend = $("#sideLegend");
   if (!legend) return;
+  const length = currentLength();
   legend.innerHTML = `
     <h2 class="card-title">${ICONS.sparkle}<span>Quick guide</span></h2>
     <ul class="legend-list">
@@ -767,25 +960,30 @@ function renderLegend() {
       <li class="legend-row"><span class="mini-tile sm" data-state="yellow">O</span><span>Right letter, wrong spot</span></li>
       <li class="legend-row"><span class="mini-tile sm" data-state="gray">Z</span><span>Not in the word</span></li>
     </ul>
-    <p class="legend-foot">6 guesses · 5 letters · curated Absolver words</p>`;
+    <p class="legend-foot">6 guesses · ${length} letters · Daily, Archive &amp; Free play</p>`;
 }
 
 function renderStatsModal() {
   const body = $("#statsModalBody");
   if (!body) return;
   const stats = state.stats || emptyStats();
+  const length = currentLength();
   const note = stats.played
-    ? "Your wins grouped by how many guesses they took."
-    : "Win a round to start filling your distribution.";
+    ? "Only today's Daily puzzles add to stats and streaks."
+    : "Finish today's Daily puzzle to start your stats and streak.";
   const storageNote =
     state.mode === "guest"
       ? "Demo stats are saved in this browser on this device."
       : "Stats are saved in this browser for your Discord profile on this device.";
+  const customNote = state.customWordCount
+    ? ` ${state.customWordCount} custom word${state.customWordCount === 1 ? "" : "s"} from the Demo Lab are active.`
+    : "";
   body.innerHTML = `
+    <p class="modal-sub">Daily puzzles · ${length} letters</p>
     ${statGridHtml(stats)}
     ${distributionHtml(stats, state.game)}
     <p class="dist-note">${note}</p>
-    <p class="modal-note">${storageNote}</p>`;
+    <p class="modal-note">${storageNote}${esc(customNote)}</p>`;
 }
 
 /* ------------------------------------------------------------------ input */
@@ -794,7 +992,8 @@ function handleLetter(raw) {
   if (isLocked() || !state.game || state.game.finished) return;
   const letter = String(raw || "").toLowerCase();
   if (!/^[a-z]$/.test(letter)) return;
-  if (state.typed.length >= WORD_LENGTH) return;
+  const length = currentLength();
+  if (state.typed.length >= length) return;
   state.typed += letter;
   state.feedback = null;
   renderBoard({ popCol: state.typed.length - 1 });
@@ -811,13 +1010,9 @@ function handleBackspace() {
 }
 
 function handleVirtualKey(key) {
-  if (key === "ENTER") {
-    submitGuess();
-  } else if (key === "BACKSPACE") {
-    handleBackspace();
-  } else {
-    handleLetter(key);
-  }
+  if (key === "ENTER") submitGuess();
+  else if (key === "BACKSPACE") handleBackspace();
+  else handleLetter(key);
 }
 
 function onPhysicalKeyDown(event) {
@@ -829,7 +1024,6 @@ function onPhysicalKeyDown(event) {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) return;
 
   if (event.key === "Enter") {
-    // Let a focused button or link do its own thing (Tab navigation / screen readers).
     if (tag === "BUTTON" || tag === "A") return;
     event.preventDefault();
     submitGuess();
@@ -890,7 +1084,6 @@ function shakeCurrentRow() {
   if (!row) return;
   const tiles = Array.from(row.querySelectorAll(".tile"));
   tiles.forEach((tile) => tile.classList.remove("shake"));
-  // Force a reflow so repeated invalid submissions replay the shake animation.
   void row.offsetWidth;
   tiles.forEach((tile) => tile.classList.add("shake"));
   window.setTimeout(() => tiles.forEach((tile) => tile.classList.remove("shake")), 460);
@@ -900,9 +1093,10 @@ function shakeCurrentRow() {
 
 async function submitGuess() {
   if (!state.game || state.game.finished || isLocked()) return;
-  if (state.typed.length < WORD_LENGTH) {
+  const length = currentLength();
+  if (state.typed.length < length) {
     state.feedback = {
-      text: `Not enough letters — guesses are ${WORD_LENGTH} letters.`,
+      text: `Not enough letters — guesses are ${length} letters.`,
       tone: "error",
     };
     renderMessage();
@@ -938,6 +1132,7 @@ async function submitGuess() {
   state.typed = "";
   state.game = res.game;
   state.stats = res.stats;
+  if (res.view) state.view = res.view;
 
   if (prefersReducedMotion()) {
     state.revealing = false;
@@ -949,7 +1144,7 @@ async function submitGuess() {
   state.revealing = true;
   state.animatedRow = { gameId: res.game.id, index: rowIndex };
   renderAll({ animateRow: rowIndex });
-  const wordLen = res.game.word_length || WORD_LENGTH;
+  const wordLen = res.game.word_length || length;
   const delay = REVEAL_STAGGER_MS * (wordLen - 1) + REVEAL_TILE_MS + 60;
   window.clearTimeout(state.revealTimer);
   state.revealTimer = window.setTimeout(finishReveal, delay);
@@ -993,6 +1188,12 @@ async function useHint() {
 
 function openConfirmGiveUp() {
   if (!state.game || state.game.finished || isLocked()) return;
+  const textEl = $("#confirmText");
+  if (textEl) {
+    textEl.textContent = isTodayDaily()
+      ? "The answer will be revealed and this Daily round counts as a loss on your stats."
+      : "The answer will be revealed. Archive and Free play rounds don't affect your daily stats.";
+  }
   openModal($("#confirmDialog"), $("#confirmCancelBtn"));
 }
 
@@ -1023,29 +1224,56 @@ async function performGiveUp() {
   }
 }
 
-async function playAgain() {
+/** Switch Daily / Free play / Archive or 5 / 6 letters. */
+async function switchView(patch = {}) {
   if (isLocked() || state.busyAction) return;
+  const next = { ...state.view, ...patch };
   state.requestInFlight = true;
   state.busyAction = "new";
   state.feedback = null;
+  state.typed = "";
+  renderModeBar();
+  renderActions();
+  try {
+    await loadView(next);
+    state.requestInFlight = false;
+    state.busyAction = null;
+    renderAll();
+  } catch (err) {
+    state.requestInFlight = false;
+    state.busyAction = null;
+    if (err && err.status === 401) {
+      handleSessionLost();
+      return;
+    }
+    state.feedback = { text: (err && err.message) || "Could not change game mode.", tone: "error" };
+    renderAll();
+  }
+}
+
+async function playAgain() {
+  if (isLocked() || state.busyAction) return;
+  const action = primaryActionFor();
   const btn = $("#playAgainBtn");
   if (btn) {
     btn.disabled = true;
     const label = btn.querySelector("span");
     if (label) label.textContent = "Starting…";
   }
+  let nextView;
+  if (action.type === "today") nextView = { ...state.view, mode: "daily", archivePuzzleNo: null };
+  else if (action.type === "free-new") nextView = { ...state.view, mode: "free" };
+  else nextView = { ...state.view, mode: "free", archivePuzzleNo: null };
+
+  state.requestInFlight = true;
+  state.busyAction = "new";
+  state.feedback = null;
+  renderModeBar();
+  renderActions();
   try {
-    const res = await api("/api/game/new", { method: "POST" });
+    await loadView(nextView);
     state.requestInFlight = false;
     state.busyAction = null;
-    state.game = res.game;
-    state.stats = res.stats;
-    if (res.user) state.user = res.user;
-    state.typed = "";
-    state.feedback = null;
-    state.revealing = false;
-    state.animatedRow = null;
-    window.clearTimeout(state.revealTimer);
     renderAll();
   } catch (err) {
     state.requestInFlight = false;
@@ -1055,21 +1283,252 @@ async function playAgain() {
       return;
     }
     state.feedback = { text: (err && err.message) || "Could not start a new round.", tone: "error" };
-    if (btn) {
+    if (btn && btn.isConnected) {
       btn.disabled = false;
       const label = btn.querySelector("span");
-      if (label) label.textContent = "Play again";
+      if (label) label.textContent = action.label;
     }
     renderMessage();
   }
 }
+
+/** Toggle Normal (Wordle dictionary accepted) <-> Hard Mode (Absolverdle words only). */
+async function toggleDifficulty() {
+  if (isLocked() || state.busyAction) return;
+  const next = state.difficulty === "hard" ? "normal" : "hard";
+  try {
+    const res = await api("/api/difficulty", { method: "POST", body: { difficulty: next } });
+    state.difficulty = res.difficulty === "hard" ? "hard" : "normal";
+    state.feedback = state.difficulty === "hard"
+      ? { text: "Hard Mode on — guesses must be Absolverdle list words.", tone: "hint" }
+      : { text: "Normal mode on — Wordle dictionary words are accepted too.", tone: "info" };
+  } catch (err) {
+    state.feedback = { text: (err && err.message) || "Could not change guess mode.", tone: "error" };
+  }
+  renderAll();
+}
+
+/* ----------------------------------------------------------------- archive */
+
+function renderArchiveModal(length = state.view.length) {
+  const body = $("#archiveBody");
+  if (!body || !state.store) return;
+  state.archiveModalLength = length === 6 ? 6 : 5;
+  const data = state.store.archiveList(state.user.id, state.archiveModalLength);
+  const isArchiveView = state.view.mode === "archive";
+  const rows = data.items
+    .map((item) => {
+      const active = isArchiveView && state.view.archivePuzzleNo === item.puzzle_no && state.view.length === data.length;
+      let statusLabel = "Not played";
+      let cta = "Play";
+      if (item.status === "won") {
+        statusLabel = `Solved ${item.guesses_used}/6`;
+        cta = "View";
+      } else if (item.status === "lost") {
+        statusLabel = "Lost";
+        cta = "View";
+      } else if (item.status === "playing") {
+        statusLabel = `In progress · ${item.guesses_used}/6`;
+        cta = "Resume";
+      }
+      return `
+        <button class="archive-row${active ? " active" : ""}" type="button" data-archive-puzzle="${item.puzzle_no}" data-archive-length="${data.length}">
+          <span class="archive-no">#${item.puzzle_no}</span>
+          <span class="archive-date">${esc(formatDateLabel(item.date))}</span>
+          <span class="archive-status" data-status="${esc(item.status)}">${esc(statusLabel)}</span>
+          <span class="archive-cta">${cta}</span>
+        </button>`;
+    })
+    .join("");
+
+  body.innerHTML = `
+    <div class="archive-tabs segmented" role="group" aria-label="Archive word length">
+      <button class="seg-btn${data.length === 5 ? " active" : ""}" type="button" data-archive-length-tab="5" aria-pressed="${data.length === 5}">5<span class="seg-long"> letters</span></button>
+      <button class="seg-btn${data.length === 6 ? " active" : ""}" type="button" data-archive-length-tab="6" aria-pressed="${data.length === 6}">6<span class="seg-long"> letters</span></button>
+    </div>
+    <p class="archive-intro">Replay past Daily puzzles. Archive rounds are saved here, but they don't change your daily stats or streak. Today's puzzle is <strong>Daily #${data.today_puzzle}</strong>.</p>
+    ${data.items.length
+      ? `<div class="archive-list" role="list">${rows}</div>`
+      : `<div class="archive-empty"><strong>No archived puzzles yet.</strong><span>The Archive fills up one puzzle per day after Daily #${data.today_puzzle}. Come back tomorrow!</span></div>`}
+  `;
+}
+
+function openArchiveDialog() {
+  if (isLocked() || state.busyAction) return;
+  renderArchiveModal(state.view.length);
+  openModal($("#archiveDialog"), $("#archiveDialog [data-close-dialog]"));
+}
+
+async function chooseArchivePuzzle(puzzleNo, length) {
+  const dialog = $("#archiveDialog");
+  closeModal(dialog);
+  await switchView({ length: Number(length) === 6 ? 6 : 5, mode: "archive", archivePuzzleNo: Number(puzzleNo) });
+}
+
+/* ------------------------------------------------------------ group results */
+
+function setGroupStatus(text, tone = "info") {
+  const el = $("#groupStatus");
+  if (!el) return;
+  el.textContent = text || "";
+  el.dataset.tone = tone;
+}
+
+function updateGroupButtons() {
+  const input = $("#webhookInput");
+  const valid = Boolean(parseWebhookUrl(input ? input.value : ""));
+  const postBtn = $("#postGroupBtn");
+  const downloadBtn = $("#downloadGroupBtn");
+  const refreshBtn = $("#refreshGroupBtn");
+  if (postBtn) {
+    postBtn.disabled = state.groupPosting || !valid;
+    postBtn.title = valid ? "Post this demo group snapshot to your Discord webhook" : "Paste a valid Discord webhook URL first";
+  }
+  if (downloadBtn) downloadBtn.disabled = state.groupPosting || !state.groupPreviewPlayers.length;
+  if (refreshBtn) refreshBtn.disabled = state.groupPosting;
+}
+
+function groupPlayersForPreview() {
+  const length = currentLength();
+  const today = state.store.todayInfo();
+  // Read-only: getState never writes prefs, so previewing does not change the player's current mode.
+  const daily = state.store.getState(state.user.id, { length, mode: "daily", archivePuzzleNo: null });
+  const realPlayer = daily.game && daily.game.finished
+    ? playerFromGame({ user: state.user, game: daily.game, stats: daily.stats })
+    : null;
+  return { length, today, players: demoPlayers(length, realPlayer), realPlayer };
+}
+
+async function refreshGroupPreview() {
+  const canvas = $("#groupCanvas");
+  if (!canvas) return;
+  const ctx = groupPlayersForPreview();
+  state.groupPreviewPlayers = ctx.players;
+  await renderGroupCard(canvas, {
+    title: `Absolverdle No. ${ctx.today.puzzleNo}`,
+    players: ctx.players,
+    length: ctx.length,
+  });
+  updateGroupButtons();
+  return ctx;
+}
+
+async function openGroupDialog() {
+  const dialog = $("#groupDialog");
+  if (!dialog) return;
+  const input = $("#webhookInput");
+  if (input && !input.value.trim()) {
+    input.value = webhookUrlFromConfigOrStorage(state.config, browserStorage());
+  }
+  setGroupStatus("");
+  openModal(dialog, dialog.querySelector("[data-close-dialog]"));
+  try {
+    await refreshGroupPreview();
+  } catch (err) {
+    console.warn("Could not render group preview:", err);
+    setGroupStatus("Could not render the result card preview in this browser.", "error");
+    updateGroupButtons();
+  }
+}
+
+async function downloadGroupCard() {
+  if (state.groupPosting) return;
+  try {
+    if (!state.groupPreviewPlayers.length) await refreshGroupPreview();
+    const canvas = $("#groupCanvas");
+    const blob = await canvasToBlob(canvas);
+    downloadBlob(blob, `absolverdle-group-${state.store.todayInfo().puzzleNo}.png`);
+    setGroupStatus("Result card image downloaded.", "success");
+  } catch (err) {
+    setGroupStatus(err.message || "Could not create the result image.", "error");
+  }
+}
+
+async function postGroupToDiscord() {
+  if (state.groupPosting) return;
+  const input = $("#webhookInput");
+  const raw = input ? input.value.trim() : "";
+  if (!parseWebhookUrl(raw)) {
+    setGroupStatus("Enter a valid Discord webhook URL first (https://discord.com/api/webhooks/...).", "error");
+    return;
+  }
+  state.groupPosting = true;
+  updateGroupButtons();
+  setGroupStatus("Rendering the result card and posting to Discord…", "info");
+  try {
+    try {
+      window.localStorage.setItem(WEBHOOK_STORAGE_KEY, raw);
+    } catch {
+      /* ignore storage errors */
+    }
+    const ctx = await refreshGroupPreview();
+    const blob = await canvasToBlob($("#groupCanvas"));
+    const payload = buildGroupMessagePayload({
+      players: ctx.players,
+      puzzleNo: ctx.today.puzzleNo,
+      length: ctx.length,
+      dateLabel: formatDateLabel(ctx.today.date),
+      playNowUrl: buildPlayNowUrl(state.config.client_id, siteUrl()),
+      demo: true,
+    });
+    const result = await postGroupResult({ webhookUrl: raw, payload, blob });
+    setGroupStatus(
+      result.usedFallback
+        ? "Posted to Discord using a plain link fallback. Check your channel!"
+        : "Posted to Discord! Check your channel for the demo group result and Play now! button.",
+      "success"
+    );
+  } catch (err) {
+    console.error("Group webhook post failed:", err);
+    setGroupStatus((err && err.message) || "Could not post to Discord. Check the webhook URL and try again.", "error");
+  } finally {
+    state.groupPosting = false;
+    updateGroupButtons();
+  }
+}
+
+async function downloadMyResultImage(event) {
+  const game = state.game;
+  if (!game || !game.finished) return;
+  const btn = event && event.currentTarget;
+  if (btn) btn.disabled = true;
+  try {
+    const player = playerFromGame({ user: state.user, game, stats: state.stats });
+    const canvas = document.createElement("canvas");
+    const title = game.mode === "daily" ? `Absolverdle No. ${game.puzzle_no}` : "Absolverdle Free Play";
+    await renderGroupCard(canvas, { title, players: [player], length: game.word_length });
+    const blob = await canvasToBlob(canvas);
+    const filename = game.mode === "daily"
+      ? `absolverdle-${game.puzzle_no}-${game.word_length}letters.png`
+      : `absolverdle-free-${game.word_length}letters.png`;
+    downloadBlob(blob, filename);
+    state.feedback = { text: "Result image downloaded!", tone: "success" };
+  } catch (err) {
+    console.error("Result image failed:", err);
+    state.feedback = { text: "Couldn't create the result image. Try again.", tone: "error" };
+  } finally {
+    if (btn && btn.isConnected) btn.disabled = false;
+    renderMessage();
+  }
+}
+
+/* --------------------------------------------------------------- share/copy */
 
 function buildShareText(game) {
   const rows = game.guesses
     .map((guess) => (guess.score || []).map((score) => SCORE_EMOJI[score] || "⬛").join(""))
     .join("\n");
   const scoreLabel = game.won ? `${game.guesses_used}/${game.max_guesses}` : `X/${game.max_guesses}`;
-  return `Absolverdle · 5 letters · ${scoreLabel}\n${rows}`;
+  const length = game.word_length || 5;
+  let title;
+  if (game.mode === "daily" && game.puzzle_no) {
+    title = state.view.mode === "archive"
+      ? `Absolverdle Archive #${game.puzzle_no} · ${length} letters`
+      : `Absolverdle #${game.puzzle_no} · ${length} letters`;
+  } else {
+    title = `Absolverdle Free Play · ${length} letters`;
+  }
+  return `${title} · ${scoreLabel}\n${rows}`;
 }
 
 function legacyCopy(text) {
@@ -1152,9 +1611,8 @@ function closeModal(dialog) {
 }
 
 function onDialogClosed() {
-  // Return keyboard control to the board (so Enter submits a guess rather than
-  // re-activating the header button that opened the dialog). Defer a tick because
-  // the browser restores focus to the invoking button as the dialog finishes closing.
+  // Return keyboard control to the board after the browser restores focus to
+  // the button that opened the dialog.
   window.setTimeout(() => {
     if (document.querySelector("dialog[open]")) return;
     const active = document.activeElement;
@@ -1180,8 +1638,69 @@ function bindEvents() {
   }
   const helpBtn = $("#helpBtn");
   if (helpBtn) helpBtn.addEventListener("click", () => openModal($("#helpDialog")));
+  const groupBtn = $("#groupBtn");
+  if (groupBtn) groupBtn.addEventListener("click", openGroupDialog);
   const retryBtn = $("#retryBtn");
   if (retryBtn) retryBtn.addEventListener("click", () => window.location.reload());
+
+  const lengthToggle = $("#lengthToggle");
+  if (lengthToggle) {
+    lengthToggle.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-length]");
+      if (!btn || btn.disabled) return;
+      const length = Number(btn.dataset.length) === 6 ? 6 : 5;
+      btn.blur();
+      if (length === currentLength() && state.view.mode !== "archive") return;
+      switchView({ ...state.view, length });
+    });
+  }
+  const difficultyBtn = $("#difficultyBtn");
+  if (difficultyBtn) {
+    difficultyBtn.addEventListener("click", () => {
+      difficultyBtn.blur();
+      toggleDifficulty();
+    });
+  }
+  const modeToggle = $("#modeToggle");
+  if (modeToggle) {
+    modeToggle.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-mode]");
+      if (!btn || btn.disabled) return;
+      const mode = btn.dataset.mode;
+      btn.blur();
+      if (mode === "archive") {
+        openArchiveDialog();
+        return;
+      }
+      if (mode === "free") {
+        switchView({ ...state.view, mode: "free", archivePuzzleNo: null });
+        return;
+      }
+      switchView({ ...state.view, mode: "daily", archivePuzzleNo: null });
+    });
+  }
+  const archiveBanner = $("#archiveBanner");
+  if (archiveBanner) {
+    archiveBanner.addEventListener("click", (event) => {
+      const btn = event.target.closest("#backToTodayBtn");
+      if (btn) {
+        btn.blur();
+        switchView({ ...state.view, mode: "daily", archivePuzzleNo: null });
+      }
+    });
+  }
+  const archiveBody = $("#archiveBody");
+  if (archiveBody) {
+    archiveBody.addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-archive-length-tab]");
+      if (tab) {
+        renderArchiveModal(Number(tab.dataset.archiveLengthTab) === 6 ? 6 : 5);
+        return;
+      }
+      const row = event.target.closest("[data-archive-puzzle]");
+      if (row) chooseArchivePuzzle(row.dataset.archivePuzzle, row.dataset.archiveLength);
+    });
+  }
 
   const confirmGiveUpBtn = $("#confirmGiveUpBtn");
   if (confirmGiveUpBtn) {
@@ -1221,7 +1740,37 @@ function bindEvents() {
     });
   }
 
+  const webhookInput = $("#webhookInput");
+  if (webhookInput) {
+    webhookInput.addEventListener("input", () => {
+      updateGroupButtons();
+      if ($("#groupStatus").dataset.tone === "error") setGroupStatus("");
+    });
+  }
+  const postGroupBtn = $("#postGroupBtn");
+  if (postGroupBtn) postGroupBtn.addEventListener("click", postGroupToDiscord);
+  const downloadGroupBtn = $("#downloadGroupBtn");
+  if (downloadGroupBtn) downloadGroupBtn.addEventListener("click", downloadGroupCard);
+  const refreshGroupBtn = $("#refreshGroupBtn");
+  if (refreshGroupBtn) {
+    refreshGroupBtn.addEventListener("click", async () => {
+      if (state.groupPosting) return;
+      try {
+        await refreshGroupPreview();
+        setGroupStatus("Preview refreshed.", "success");
+      } catch (err) {
+        setGroupStatus("Could not refresh the preview.", "error");
+      }
+    });
+  }
+
   window.addEventListener("keydown", onPhysicalKeyDown);
+  window.addEventListener("storage", (event) => {
+    if (event.key === CUSTOM_WORDS_KEY) {
+      state.feedback = { text: "Custom words changed in the Demo Lab. Reload the page to apply them.", tone: "hint" };
+      renderMessage();
+    }
+  });
 }
 
 boot().catch((err) => {

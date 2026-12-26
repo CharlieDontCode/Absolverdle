@@ -1,0 +1,294 @@
+# Absolverdle — Discord Developer Portal setup & verification guide
+
+Last checked against Discord's docs on **December 26, 2026**. Discord moves portal
+labels around occasionally; if a menu name differs, look for the same section
+(General Information, Installation, OAuth2, Activities, App Verification,
+Discovery).
+
+Live testing/demo site: **https://charliedontcode.github.io/Absolverdle/**
+Demo Lab / word manager: **https://charliedontcode.github.io/Absolverdle/studio.html**
+Repo: **https://github.com/CharlieDontCode/Absolverdle**
+
+---
+
+## 1. What the static site already does (free, GitHub Pages)
+
+| Feature | Status on the static site |
+| --- | --- |
+| Visual Activity interface (board, keyboard, hints, stats, dialogs) | ✅ Static HTML/CSS/JS |
+| Normal mode (Wordle allowed-guess dictionary + curated words) | ✅ 14,855 five-letter Wordle guesses; 29,874 six-letter English words; answers stay Absolverdle words |
+| Hard Mode (only curated Absolverdle words accepted) | ✅ Toggle in the game bar; saved per player |
+| 5-letter and 6-letter modes | ✅ 110 five-letter + 111 six-letter curated words |
+| Daily puzzles | ✅ One deterministic puzzle per UTC day for each length (`DAILY_START_DATE` in `config.js`) |
+| Archive (replay previous days) | ✅ Archive dialog; archive rounds don't affect daily stats/streaks |
+| Free play | ✅ Unlimited random rounds |
+| Guess-based hints | ✅ Guess 3 reveals category only; guess 6 reveals category + full description |
+| Local player stats & streaks | ✅ Per-length daily stats in browser localStorage |
+| Add words easily | ✅ `studio.html` Demo Lab → add/test words, export updated `wordlists.js` or CSV |
+| Custom result image | ✅ Canvas-generated PNG (`Save image` on a result; 3-player demo card in **Group results**) |
+| “Play now!” button + group result post | ⚠️ Static demo only: posts a **snapshot** through an incoming Discord webhook (link button + generated PNG) |
+| Verified `✔ APP` bot group message that auto-updates with mentions/streaks every day | ❌ Needs a backend/bot — see section 5 |
+
+### Live demo site vs. Discord Activity
+
+- A normal browser tab at the GitHub Pages URL runs in **guest Demo mode**
+  (profiles are local to that browser). This is the testing site.
+- Inside Discord the same page signs in with **OAuth2 Authorization Code + PKCE**
+  (`static/pkce.js`). No client secret is stored in the static site.
+- Set `DISCORD_CLIENT_ID` in `config.js` to your numeric Application ID when you
+  are ready to launch inside Discord.
+
+---
+
+## 2. Portal setup checklist
+
+### 2.1 Create the app
+
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → name it **Absolverdle**.
+2. **General Information → Application ID**: copy the numeric ID into `config.js`:
+   ```js
+   window.ABSOLDERDLE_CONFIG = {
+     DISCORD_CLIENT_ID: "123456789012345678",
+     DAILY_START_DATE: "2026-12-01",
+     GROUP_WEBHOOK_URL: ""
+   };
+   ```
+3. Description / tags (suggested):
+   - **Short description:** *A Wordle-style Absolver word game with daily 5- and 6-letter puzzles, an archive, hints and group results.*
+   - **Tags:** Games, Puzzle, Word, Absolver, Activity.
+   - **Category:** Games / Word puzzle.
+
+### 2.2 Art & metadata assets (all generated in `assets/discord/`)
+
+Regenerate at any time with `python tools/make_discord_art.py`. A ready-to-upload
+pack is at **`assets/discord/Absolverdle_Discord_Art_Assets.zip`**.
+
+| Portal field | File | Size / spec |
+| --- | --- | --- |
+| General Information → **App Icon** | `app-icon-1024.png` | 1024×1024 PNG, 1:1, ≤10 MB (the BOLV tile icon) |
+| General Information → **Cover Image** | `cover-image-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB |
+| General Information → **Banner** | `banner-680x240.png` | 680×240 PNG, 17:6, ≤10 MB |
+| Activities → Assets → **Cover Art** | `activity-cover-art-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB (title + artwork) |
+| Activities → Assets → **Background** | `activity-background-1024x576.png` | 1024×576 PNG, 16:9 — plain Absolverdle green with the same faint tiled triangle texture as the site and Draw a Match |
+| Activities → Assets → **Video Preview** (optional) | not included | 640×360 MP4, ≤0.5 MB, ≤10 seconds; record a short clip of the Activity if desired |
+
+The Activity background intentionally has **no hero art or logo baked in** — just
+the plain colour + faint triangle overlay — so Discord's grid-view UI stays
+readable on top.
+
+### 2.3 Installation & OAuth2
+
+1. **Installation**: enable both **Guild Install** and **User Install** (Guild Install alone is enough for server-only use).
+2. **OAuth2 → Redirects**: add `https://127.0.0.1` as the placeholder Redirect URI and save. The Activity SDK handles redirects itself; PKCE means no client secret is needed in the browser.
+3. Copy **Client ID** only if you ever add a confidential backend; for this static site only the public Client ID goes into `config.js`.
+
+### 2.4 Activities
+
+1. **Activities → Settings**: tick **Enable Activities**; tick supported platforms (Desktop/Web; add iOS/Android if you want mobile). Leave the auto-created default **Entry Point** command (“Launch”) enabled — it opens the Activity.
+2. **Activities → URL Mappings**: add one mapping for the site:
+   | PREFIX | TARGET |
+   | --- | --- |
+   | `/` | `charliedontcode.github.io/Absolverdle/` |
+   - Rules: target has **no `https://`** and points to the directory root. All HTML, JS, SDK, font, icon and CSS are relative to that subpath, so a single mapping covers everything.
+   - If your portal version rejects a subpath target, serve the same repo from a root host (custom domain or `charliedontcode.github.io` user site) and map `/` to that host. Do not put `/Absolverdle/index.html` as the target.
+   - After changing `config.js`, wait for GitHub Pages to redeploy (or hard-reload the Activity) so Discord's proxy fetches the new file.
+3. **Launching for testing:** enable **Developer Mode** in Discord → join a voice channel → click the **rocket / Activities** icon in the voice panel → choose **Absolverdle**. Only the app owner/team can launch an unpublished build. The first launch asks to authorize `identify` and `guilds` (used for your name/avatar and voice-channel name).
+
+### 2.5 URLs for verification & Discovery
+
+Host the legal pages already in the repo:
+
+- Privacy Policy: `https://charliedontcode.github.io/Absolverdle/privacy.html`
+- Terms of Service: `https://charliedontcode.github.io/Absolverdle/terms.html`
+- Support server: create a small Discord server (or use your community server) and put its invite link in the portal where requested. Keep the invite permanent.
+- Contact email in both legal pages: `minecraft7758258@gmail.com` (edit both HTML files if you prefer another address).
+
+---
+
+## 3. App verification and the `✔ APP` badge
+
+Verification is free and is reviewed by Discord. The exact live checklist is in
+the Developer Portal: **your app → App Verification** (referred to in Discord's
+docs as `.../verification-onboarding`). Typical requirements:
+
+1. **App owner identity check** — the owner of the development team that owns the
+   app verifies their legal identity through **Stripe** (Stripe is used for the
+   identity check only).
+2. **Complete the App Verification checklist** in the portal: all required
+   fields, description, tags, icon/cover art, install link, **Privacy Policy URL**,
+   **Terms of Service URL**, support server, and any security/contact details it
+   asks for. Make sure the policies match what the app actually does:
+   - this static build stores gameplay data in the browser's `localStorage`;
+   - inside Discord it receives your basic Discord profile (`identify`) and guild
+     list (`guilds`) via OAuth2 + PKCE;
+   - the optional webhook feature sends the message/image you explicitly post to
+     the webhook URL you supply;
+   - no ads, no sale of data, no analytics.
+3. **Submit for verification** and respond to Discord's review team if they ask
+   questions.
+4. **Why verify?** Without verification, an app is limited to small usage
+   (Discord's current threshold is tied to user/server counts rather than a flat
+   100-server rule; check the portal for your app's live limit). Verification is
+   also required to enable Discovery, monetize, or scale past the unverified
+   limit. The `✔ APP` tag comes from Discord's verified application status.
+
+### Enabling Discovery (App Directory listing)
+
+From Discord's “Enabling Discovery” docs:
+
+1. Verify the app first (above).
+2. Portal → **Discovery → Discovery Status**: work through the criteria list
+   (name, description, tags, install link, privacy/ToS, support server, art,
+   etc.). **Discovery Settings** holds the store metadata/images.
+3. Click **Enable Discovery** when available. Discord notes it can take up to 24
+   hours for the app to appear in the App Directory.
+4. Follow the **App Directory Inclusion Guidelines** (Oct 9, 2025): follow the
+   Developer Policy & ToS, meet every portal requirement, no graphic/sexual
+   content, and respect intellectual property.
+
+> **Absolver IP note:** Absolverdle is a non-commercial fan word game. The icon,
+> cover art, UI and code in this repo were created for this project (hero art is
+> original AI-generated key art), but the words and lore references come from
+> Absolver (© Sloclap / Devolver Digital). The privacy/terms pages state it is
+> fan-made and not affiliated with or endorsed by Sloclap, Devolver Digital or
+> Discord. Be transparent if Discord's review asks about the IP; if you plan a
+> large public listing, consider a name/skin that does not rely on the Absolver
+> trademark or obtain permission.
+
+> **Activity review:** Activities with broad distribution can receive extra
+> review for quality, safety, content and metadata. This is separate from the
+> identity/basic verification checklist and only blocks scaling/listing, not
+> private testing by you.
+
+---
+
+## 4. What you need for Wordle-style group messages (the screenshot)
+
+The reference message has **five different pieces**, and only the last two are
+possible from a static site:
+
+| Piece in the screenshot | How Wordle does it | Static site? |
+| --- | --- | --- |
+| `Wordle ✔ APP` sender + app avatar | **Application-owned webhook** or bot user belonging to the verified app | ❌ Needs backend/bot token |
+| “CHARLIE and 2 others are playing” / “Your group is on a 14 day streak! 🔥 Here are yesterday's results:” | Bot reads shared group state (who is in the group, daily streak) from a database and edits one shared message | ❌ Needs backend + database + daily job |
+| `🥳 3/6: @CHARLIE` mentions | Bot/webhook content with user IDs; bot can mention group members | ❌ Needs backend/bot (webhooks can't safely read group membership) |
+| Custom results image (3 player cards, avatars, colored grids, “Wordle No. 2015”) | Server renders PNG per group and uploads it as an attachment (`attachment://...`) | ✅ Client-side Canvas generator here for one player (`Save image`) and a 3-player demo card (`Group results`) |
+| Blue **“Play now!”** button | Link button component or Entry Point button that sends `LAUNCH_ACTIVITY` | ✅ Link button to `https://discord.com/activities/<Application ID>` via webhook works for a static snapshot; interactive launch buttons need an Interactions Endpoint |
+
+### 4.1 What is already working in this repo
+
+- **Group results** icon (top bar, people icon) opens a dialog with a
+  Wordle-style **custom image** preview (3 player cards: you, if you finished
+  today's Daily, plus two sample players), preview/demo clearly labelled.
+- **Download card PNG** / **Save image** on any result render the image on a
+  `<canvas>` at 2× resolution (2000×864) with the app's dark theme, circular
+  avatars (or colored initials as fallback) and colored tile grids.
+- Paste a Discord **incoming webhook URL** into Group results and click **Post
+  demo to Discord**. The browser sends `POST https://discord.com/api/webhooks/...`
+  with:
+  - a text summary (`🥳 3/6: @Player`, etc.);
+  - the generated PNG as an attachment embed (`attachment://absolverdle-result.png`);
+  - a blue **Play now!** link button (`https://discord.com/activities/<clientId>`
+    when `DISCORD_CLIENT_ID` is set, otherwise the site URL), using
+    `?with_components=true`; if Discord rejects components the code retries with a
+    markdown **Play now!** link.
+  - CORS preflight for webhook `POST`/`PATCH` from GitHub Pages is allowed by
+    Discord (verified).
+- **Limitations of this snapshot approach:** it posts once through the webhook's
+  configured name/avatar (no `✔ APP` badge unless the webhook is owned by the
+  app), doesn't mention real users, doesn't know who is currently playing, and
+  doesn't update itself. Treat it as the visual/interaction demo.
+
+### 4.2 What to set up for the full Wordle-style system
+
+You cannot do this from GitHub Pages alone because bot tokens and image
+rendering need a trusted server. A minimal free setup:
+
+1. **Bot / application-owned webhook**
+   - In the Developer Portal → **Bot** → reset/copy the bot token; store it only in
+     server secrets (never in `config.js` or the repo).
+   - Invite the app to your server with the `bot` + `applications.commands` scopes
+     and permissions **Send Messages, Embed Links, Attach Files, Read Message
+     History** (optionally **Mention Everyone** is NOT needed).
+   - Or create an **Application-Owned Webhook** (Channel → Integrations → Webhooks
+     → New Webhook → “Application”); use that webhook ID/token from the backend.
+     Messages from it show the app's name/avatar and verified `APP` tag.
+2. **A backend host (free tier options)**
+   - **Supabase** (you already use it on Absolver Match Draw): Postgres tables +
+     Edge Functions + `pg_cron` — a good fit for groups, results and the daily job.
+   - Or **Cloudflare Workers + D1 + Cron Triggers**, or Vercel/Netlify functions
+     with a hosted Postgres/KV.
+   - Keep `DISCORD_CLIENT_ID`/secret and bot token in server environment secrets.
+3. **Shared data model**
+   - `groups` (`id`, `guild_id`, `channel_id`, `message_id`, `length`, `created_by`).
+   - `results` (`group_id`, `discord_user_id`, `display_name`, `avatar_url`,
+     `puzzle_no`, `date`, `guesses` as compact score rows, `won`, `hint_level`).
+   - `group_streaks` or compute streaks from consecutive dates on the server.
+   - Link the Activity to a group with a deep link / launch parameter:
+     `https://discord.com/activities/<Application ID>?group=<group_id>`.
+4. **API endpoints**
+   - `POST /result` — called by the Activity after a round (include the Discord
+     access token or a backend-issued session); validate the result server-side.
+   - `GET /group/:id` — returns group board data.
+   - `POST /group` — first player starts a group; backend posts the initial embed
+     to the channel and stores `message_id`.
+5. **Daily job**
+   - Cron once a day (e.g. 00:05 UTC in Supabase `pg_cron` or Cloudflare Cron
+     Triggers): pick the puzzle, compute yesterday's winners/streaks, post the new
+     “Here are yesterday's results” message with mentions and the **Play now!**
+     button; edit it as players finish today's puzzle.
+6. **Server-side image renderer**
+   - Reuse the layout from `static/group-results.js` or render HTML/SVG→PNG with
+     Satori/resvg, `node-canvas`, or Pillow in a container; return a PNG via
+     `multipart/form-data` (`files[0]` + `attachments` in the message payload) or a
+     public signed URL for the embed image.
+   - The image should stay 2× resolution, 3 player cards (3/6, 5/6, X/6), dark
+     rounded cards, avatars + 6-row grids like the sample generator.
+7. **“Play now!” button / Entry Point**
+   - Easiest: **link button** with `url: https://discord.com/activities/<Application ID>`.
+   - Fully interactive: use an Entry Point command with an **Interactions Endpoint
+     URL** (HTTPS, Ed25519 request signature verification) returning an
+     `LAUNCH_ACTIVITY` callback; buttons with `custom_id` also hit that endpoint.
+   - Custom Links (Activities → Custom Links) can generate shareable
+     `https://discord.com/activities/<id>?link_id=...` links with your own embed
+     art; the SDK's `shareLink` command can create 30-day ephemeral links.
+8. **Verification** — complete section 3 so the app can scale and display the
+   verified badge.
+
+If you want, this repo can be extended with a Supabase Edge Function + bot
+worker later — the static frontend is already structured so its result card data
+(`playerFromGame`, compact rows) can be posted to such a backend.
+
+---
+
+## 5. Testing checklist for you
+
+On the live demo site (`https://charliedontcode.github.io/Absolverdle/`):
+
+1. **Normal vs Hard:** make a guess with a common Wordle word that isn't an
+   Absolver term (e.g. `adieu`). Normal accepts it; switch the Normal/Hard button
+   in the game bar to **Hard Mode** and try `audio` — it should be rejected with
+   a Hard Mode message. Switch back anytime.
+2. **5 vs 6 letters:** use the `5 letters / 6 letters` segment. The 6-letter board
+   has six columns; dictionaries differ (Wordle 5-letter list vs 6-letter English
+   list).
+3. **Daily / Archive / Free play:** finish today's Daily for 5 and 6 letters;
+   Archive lists previous puzzles (25 at launch, grows by one each UTC day);
+   Archive wins don't change daily stats/streaks; Free play gives random rounds.
+4. **Hints:** guess 1–2 → no hint; guess 3 → **Category hint** reveals category
+   only; guess 6 → **Final hint** reveals category + full description.
+5. **Result overlay:** after finishing, check **Copy result**, **Save image**
+   (downloads a PNG card) and the primary button (Daily → Free play, Archive →
+   Back to today, Free play → Play again).
+6. **Group results:** top-bar people icon → preview canvas → **Download card
+   PNG**; for Discord, create a webhook in a private test channel (Channel
+   Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL), paste it
+   in the dialog, click **Post demo to Discord**.
+7. **Demo Lab:** top-bar flask icon or `studio.html` → add a test word like
+   `Zarvox` (6 letters, category `Creature / Flora`, description without the word
+   itself) → open/reload the game in another tab → Hard Mode → 6 letters → type
+   `zarvox`; it is accepted because custom words are merged into the curated
+   list. Download the updated `wordlists.js` to publish it.
+8. **Portal:** after setting `DISCORD_CLIENT_ID` and the `/` URL mapping, launch
+   from a voice channel. If it fails, re-check the URL mapping path/case
+   (`Absolverdle` with a capital A) and that the Pages deployment finished.

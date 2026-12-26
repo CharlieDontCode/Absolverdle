@@ -1,20 +1,23 @@
-"""Static-site checks plus optional in-browser tests for the game engine and UI.
+"""Static-site checks plus optional in-browser tests for Absolverdle.
 
-The browser tests need Playwright (`pip install playwright`) and an installed
+Browser tests need Playwright (`pip install -r requirements-dev.txt`) and an installed
 Chrome/Edge; they are skipped automatically when either is unavailable.
 """
 
-import functools
-import http.server
+from __future__ import annotations
+
 import json
 import os
 import re
 import sys
 import threading
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
 
 try:
     from playwright.sync_api import sync_playwright
@@ -54,23 +57,40 @@ class StaticSiteFilesTests(unittest.TestCase):
         for rel in (
             "index.html",
             "config.js",
+            "studio.html",
+            "privacy.html",
+            "terms.html",
+            "README.md",
+            "docs/DISCORD_SETUP.md",
             "static/app.css",
             "static/app.js",
             "static/game.js",
             "static/pkce.js",
             "static/wordlists.js",
+            "static/word-store.js",
+            "static/group-results.js",
+            "static/guess-dictionary.js",
+            "static/studio.js",
             "vendor/sdk/output/index.mjs",
             "vendor/sdk/output/Discord.mjs",
             "vendor/sdk/LICENSE.md",
             "assets/icon.png",
+            "assets/pattern-triangles.webp",
             "assets/fonts/Baloo2.ttf",
             "assets/fonts/OFL.txt",
+            "wordlists/dictionaries/wordle-allowed-5.txt",
+            "wordlists/dictionaries/normal-allowed-6.txt",
+            "wordlists/dictionaries/README.md",
+            "tools/build_guess_dictionary.py",
+            "tools/make_discord_art.py",
         ):
             path = ROOT / rel
             self.assertTrue(path.exists(), f"Missing static site file: {rel}")
             self.assertGreater(path.stat().st_size, 0, f"Empty static site file: {rel}")
-        # .nojekyll is an empty marker that tells GitHub Pages to serve files as-is.
         self.assertTrue((ROOT / ".nojekyll").exists())
+        # No server runtime is required for hosting.
+        self.assertFalse((ROOT / "main.py").exists())
+        self.assertFalse((ROOT / "absolverdle").exists())
 
     def test_index_uses_relative_github_pages_safe_paths(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -79,278 +99,456 @@ class StaticSiteFilesTests(unittest.TestCase):
             'src="./config.js"',
             'type="module" src="./static/app.js"',
             'href="./assets/icon.png"',
-            'src="./assets/icon.png"',
+            'href="./studio.html"',
+            'id="lengthToggle"',
+            'id="modeToggle"',
+            'id="difficultyBtn"',
+            'id="archiveDialog"',
+            'id="groupDialog"',
+            'id="playAgainBtn"',
         ):
-            self.assertIn(needle, html)
-        # GitHub Pages project sites live under /<repo>/ — no root-absolute asset URLs.
+            if needle == 'id="playAgainBtn"':
+                self.assertNotIn(needle, html)  # rendered dynamically in the result overlay
+            else:
+                self.assertIn(needle, html)
         self.assertIsNone(re.search(r'(?:src|href)="/[^/]', html))
         self.assertNotIn("http://", html)
-        self.assertNotIn("https://", html)
+        # Only the GitHub docs link is external in index.html.
+        external = re.findall(r'href="(https://[^"]+)"', html)
+        self.assertTrue(all("github.com/CharlieDontCode/Absolverdle" in url for url in external), external)
         lowered = html.lower()
         self.assertIn("guess 3", lowered)
         self.assertIn("final guess (6)", lowered)
         self.assertIn("full description", lowered)
-        self.assertNotIn("reveals the word's category and a clue", lowered)
+        self.assertIn("hard mode", lowered)
+        self.assertIn("wordle", lowered)
+        studio = (ROOT / "studio.html").read_text(encoding="utf-8")
+        for needle in ('src="./config.js"', 'type="module" src="./static/studio.js"', 'id="wordForm"', 'id="wordTableBody"'):
+            self.assertIn(needle, studio)
+        self.assertIsNone(re.search(r'(?:src|href)="/[^/]', studio))
 
-    def test_css_fonts_are_relative(self):
+    def test_css_texture_font_and_board_columns_are_relative(self):
         css = (ROOT / "static" / "app.css").read_text(encoding="utf-8")
         self.assertIn('url("../assets/fonts/Baloo2.ttf")', css)
+        self.assertIn('url("../assets/pattern-triangles.webp")', css)
+        self.assertIn("background-size: auto, auto, auto, 560px 560px", css)
+        self.assertIn("repeat(var(--cols, 5), var(--tile))", css)
         self.assertNotIn('url("/', css)
         self.assertNotIn("https://", css)
         self.assertNotIn("http://", css)
+        for page in ("privacy.html", "terms.html"):
+            html = (ROOT / page).read_text(encoding="utf-8")
+            self.assertIn('url("./assets/pattern-triangles.webp")', html)
+            self.assertIn("minecraft7758258@gmail.com", html)
+            self.assertNotIn("minecraft7758258258", html)
+        privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
+        self.assertIn("localStorage", privacy)
+        self.assertIn("PKCE", privacy)
+        terms = (ROOT / "terms.html").read_text(encoding="utf-8").lower()
+        self.assertIn("not affiliated", terms)
 
     def test_config_is_public_and_has_no_secrets(self):
         config = (ROOT / "config.js").read_text(encoding="utf-8")
         self.assertIn("window.ABSOLDERDLE_CONFIG", config)
         self.assertRegex(config, r"DISCORD_CLIENT_ID\s*:\s*['\"](?:\d{5,25})?['\"]")
-        lowered = config.lower()
-        self.assertNotIn("client_secret", lowered.replace("client secret", ""))
-        self.assertNotIn("service_role", lowered)
-        self.assertNotIn("supabase", lowered)
+        self.assertIn("DAILY_START_DATE", config)
+        self.assertIn("GROUP_WEBHOOK_URL", config)
+        self.assertRegex(config, r'GROUP_WEBHOOK_URL\s*:\s*["\']{2}')
+        # Only comments mention "secret"; there is no secret value/key in the config.
+        stripped = re.sub(r"/\*.*?\*/", "", config, flags=re.S)
+        self.assertNotIn("client_secret", stripped.lower())
+        self.assertNotIn("token", stripped.lower())
+        self.assertNotIn("service_role", stripped.lower())
+        self.assertNotIn("supabase", stripped.lower())
 
-    def test_frontend_is_self_contained_with_pkce_only(self):
+    def test_frontend_is_self_contained_pkce_only(self):
         app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         game_js = (ROOT / "static" / "game.js").read_text(encoding="utf-8")
-        pkce_js = (ROOT / "static" / "pkce.js").read_text(encoding="utf-8")
-
-        self.assertIn('from "../vendor/sdk/output/index.mjs"', app_js)
-        self.assertIn('from "./game.js"', app_js)
-        self.assertIn('from "./wordlists.js"', app_js)
-        self.assertIn('from "./pkce.js"', app_js)
-        # PKCE public-client login: challenge sent, verifier exchanged directly with Discord.
         for needle in (
-            "code_challenge: challenge",
-            'code_challenge_method: "S256"',
+            'from "../vendor/sdk/output/index.mjs"',
+            'from "./game.js"',
+            'from "./wordlists.js"',
+            'from "./pkce.js"',
+            'from "./guess-dictionary.js"',
+            'from "./word-store.js"',
+            'from "./group-results.js"',
+            "code_challenge_method: \"S256\"",
+            "grant_type: \"authorization_code\"",
             "code_verifier: verifier",
             "https://discord.com/api/oauth2/token",
+            "DiscordSDK(clientId)",
         ):
             self.assertIn(needle, app_js)
-        self.assertNotIn("client_secret", app_js + pkce_js + game_js)
-        # Only network call is Discord's token endpoint; there is no backend API fetch left.
-        self.assertEqual(app_js.count("fetch("), 1)
-        self.assertNotIn("/api/token", app_js)
-        self.assertNotIn("/api/config", app_js)
-        self.assertNotIn("discord.py", app_js.lower())
-        # Game engine and PKCE helpers make no network requests.
-        self.assertNotIn("fetch(", game_js)
-        self.assertNotIn("XMLHttpRequest", game_js)
-        self.assertNotIn("fetch(", pkce_js)
-        # Hint schedule constants and UI labels are present.
-        self.assertIn("CATEGORY_HINT_GUESS = 3", game_js)
-        self.assertIn("FINAL_HINT_GUESS = 6", game_js)
+        self.assertNotIn("client_secret", app_js.replace("client secret", "").lower())
+        self.assertNotIn("DISCORD_BOT_TOKEN", app_js)
+        self.assertNotIn("api/token", app_js)
+        self.assertNotIn("fetch(\"/api", app_js)
+        self.assertNotIn("fetch('/api", app_js)
+        self.assertNotIn("http://", app_js.replace("http://www.w3.org", ""))
+        for needle in (
+            "CATEGORY_HINT_GUESS = 3",
+            "FINAL_HINT_GUESS = 6",
+            "SUPPORTED_LENGTHS = [5, 6]",
+            "DIFFICULTIES = [\"normal\", \"hard\"]",
+            "DAILY_START_DATE",
+            "setDifficulty",
+            "archiveList",
+            "Hard Mode word list",
+        ):
+            self.assertIn(needle, game_js)
         for label in ("Hint at guess", "Category hint", "Final hint at guess", "Final hint", "All hints used"):
             self.assertIn(label, app_js)
-        self.assertIn("base64UrlEncode", pkce_js)
-        self.assertIn("crypto.subtle.digest", pkce_js)
+        group_js = (ROOT / "static" / "group-results.js").read_text(encoding="utf-8")
+        self.assertIn("with_components=true", group_js)
+        self.assertIn("https://discord.com/activities/", group_js)
+        self.assertIn("attachment://absolverdle-result.png", group_js)
+        self.assertIn("Play now!", group_js)
+        # No secrets or server-only credentials anywhere in the shipped static JS.
+        for path in (ROOT / "static").glob("*.js"):
+            text = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn("service_role", text, path.name)
+            self.assertNotIn("bot_token", text, path.name)
 
-    def test_python_server_is_not_needed_for_runtime(self):
-        for removed in ("absolverdle", "main.py", ".env.example"):
-            self.assertFalse((ROOT / removed).exists(), f"{removed} should not be part of the static runtime")
+    def test_guess_dictionaries(self):
+        dict_js = (ROOT / "static" / "guess-dictionary.js").read_text(encoding="utf-8")
+        five = (ROOT / "wordlists" / "dictionaries" / "wordle-allowed-5.txt").read_text(encoding="utf-8").split()
+        six = (ROOT / "wordlists" / "dictionaries" / "normal-allowed-6.txt").read_text(encoding="utf-8").split()
+        self.assertEqual(len(five), 14855)
+        self.assertEqual(len(six), 29874)
+        self.assertEqual(len(set(five)), len(five))
+        self.assertEqual(len(set(six)), len(six))
+        self.assertTrue(all(re.fullmatch(r"[a-z]{5}", w) for w in five))
+        self.assertTrue(all(re.fullmatch(r"[a-z]{6}", w) for w in six))
+        for word in ("adieu", "audio", "crane", "slate"):
+            self.assertIn(word, five)
+        for word in ("abacus", "abduct", "tribes"):
+            self.assertIn(word, six)
+        self.assertNotIn("zzzzz", five)
+        self.assertNotIn("zzzzzz", six)
+        match = re.search(r"export const GUESS_WORDS = (\{.*\});", dict_js)
+        self.assertIsNotNone(match)
+        parsed = json.loads(match.group(1))
+        self.assertEqual(len(parsed["5"].split()), 14855)
+        self.assertEqual(len(parsed["6"].split()), 29874)
+        self.assertIn("14,855", dict_js + (ROOT / "wordlists" / "dictionaries" / "README.md").read_text(encoding="utf-8"))
 
-    def test_preview_helper_mime_types_and_readme(self):
-        sys.path.insert(0, str(ROOT / "tools"))
-        import preview  # noqa: E402
+    def test_portal_art_assets(self):
+        from PIL import Image
 
-        self.assertIn("javascript", preview.PreviewHandler.extensions_map[".js"])
-        self.assertIn("javascript", preview.PreviewHandler.extensions_map[".mjs"])
-        self.assertIn("text/css", preview.PreviewHandler.extensions_map[".css"])
-        self.assertIn("font/ttf", preview.PreviewHandler.extensions_map[".ttf"])
+        art_dir = ROOT / "assets" / "discord"
+        expected = {
+            "app-icon-1024.png": (1024, 1024),
+            "cover-image-1024x576.png": (1024, 576),
+            "banner-680x240.png": (680, 240),
+            "activity-cover-art-1024x576.png": (1024, 576),
+            "activity-background-1024x576.png": (1024, 576),
+        }
+        for name, size in expected.items():
+            path = art_dir / name
+            self.assertTrue(path.exists(), name)
+            self.assertLess(path.stat().st_size, 10 * 1024 * 1024)
+            with Image.open(path) as im:
+                self.assertEqual(im.size, size, name)
+        zip_path = art_dir / "Absolverdle_Discord_Art_Assets.zip"
+        with zipfile.ZipFile(zip_path) as zf:
+            names = set(zf.namelist())
+            for name in expected:
+                self.assertIn(name, names)
+            self.assertIn("README.txt", names)
+        readme = (art_dir / "README.txt").read_text(encoding="utf-8")
+        self.assertIn("plain", readme.lower())
+        self.assertIn("triangle texture", readme.lower())
+        self.assertTrue((art_dir / "source-texture.webp").exists())
+        self.assertTrue((art_dir / "source-hero.webp").exists())
+        # The site texture is the same overlay asset used by the portal background generator.
+        self.assertEqual((art_dir / "source-texture.webp").read_bytes(), (ROOT / "assets" / "pattern-triangles.webp").read_bytes())
+        # Background should be plain (dark, low variance at low resolution) rather than busy hero art.
+        with Image.open(art_dir / "activity-background-1024x576.png") as im:
+            small = im.convert("L").resize((32, 18))
+            pixels = list(small.getdata())
+            mean = sum(pixels) / len(pixels)
+            spread = max(pixels) - min(pixels)
+            self.assertLess(mean, 70)
+            self.assertLess(spread, 60)
+
+    def test_docs_cover_setup_verification_and_group_results(self):
+        setup = (ROOT / "docs" / "DISCORD_SETUP.md").read_text(encoding="utf-8")
+        for phrase in (
+            "charliedontcode.github.io/Absolverdle/",
+            "DAILY_START_DATE",
+            "App Verification",
+            "Stripe",
+            "Discovery Status",
+            "privacy.html",
+            "terms.html",
+            "incoming webhook",
+            "Application-owned webhook",
+            "pg_cron",
+            "LAUNCH_ACTIVITY",
+            "Play now!",
+        ):
+            self.assertIn(phrase, setup)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("python tools/preview.py", readme)
-        self.assertIn("GitHub Pages", readme)
-
-
-class _QuietStaticHandler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {
-        **http.server.SimpleHTTPRequestHandler.extensions_map,
-        ".html": "text/html; charset=utf-8",
-        ".css": "text/css; charset=utf-8",
-        ".js": "text/javascript; charset=utf-8",
-        ".mjs": "text/javascript; charset=utf-8",
-        ".json": "application/json; charset=utf-8",
-        ".png": "image/png",
-        ".ttf": "font/ttf",
-    }
-
-    def log_message(self, fmt, *args):  # noqa: A003
-        pass
+        self.assertIn("https://charliedontcode.github.io/Absolverdle/", readme)
+        self.assertNotIn("charliedontcode.github.io/absolverdle/", readme)
+        self.assertIn("docs/DISCORD_SETUP.md", readme)
 
 
 JS_ENGINE_TESTS = r"""
 async () => {
   const errors = [];
-  const check = (cond, msg) => { if (!cond) errors.push(msg); };
-  const eq = (a, b, msg) => check(JSON.stringify(a) === JSON.stringify(b), `${msg}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`);
-  const expectError = (fn, status, text, msg) => {
-    try { fn(); errors.push(`${msg}: no error thrown`); }
-    catch (err) { check(err.status === status, `${msg}: status ${err.status} != ${status} (${err.message})`); check(String(err.message).includes(text), `${msg}: message ${JSON.stringify(err.message)} does not include ${JSON.stringify(text)}`); }
+  const results = {};
+  const check = (cond, label) => { if (!cond) errors.push(label); };
+  const eq = (a, b, label) => { if (JSON.stringify(a) !== JSON.stringify(b)) errors.push(`${label}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`); };
+  const expectError = (fn, status, fragment, label) => {
+    try { fn(); errors.push(`${label}: expected error`); }
+    catch (e) { if (status && e.status !== status) errors.push(`${label}: status ${e.status} !== ${status}`); if (fragment && !String(e.message).includes(fragment)) errors.push(`${label}: "${e.message}" missing "${fragment}"`); }
   };
+  try {
+    const game = await import('/static/game.js');
+    const { WORDS } = await import('/static/wordlists.js');
+    const { GUESS_WORDS } = await import('/static/guess-dictionary.js');
+    const ws = await import('/static/word-store.js');
+    const gr = await import('/static/group-results.js');
+    const start = '2026-12-01';
+    const mkStorage = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k,v) => m.set(k,String(v)), removeItem: k => m.delete(k), _map: m }; };
+    const entries = { '5': WORDS['5'], '6': WORDS['6'] };
+    const allCurated = new Set([...WORDS['5'], ...WORDS['6']].map(w => w.word));
+    check(!allCurated.has('adieu') && !allCurated.has('audio'), 'adieu/audio should not be curated 5-letter words');
+    check(!allCurated.has('abacus') && !allCurated.has('abduct'), 'abacus/abduct should not be curated 6-letter words');
 
-  const mod = await import("./static/game.js");
-  const { WORDS } = await import("./static/wordlists.js");
-  const pkce = await import("./static/pkce.js");
+    // --- scoring (duplicates)
+    eq(game.scoreGuess('crane', 'slate'), ['gray','gray','green','gray','green'], 'crane/slate');
+    eq(game.scoreGuess('geese', 'eagle'), ['yellow','yellow','gray','gray','green'], 'geese/eagle duplicates');
+    eq(game.scoreGuess('array', 'crane'), ['yellow','green','gray','gray','gray'], 'array/crane duplicates');
+    eq(game.scoreGuess('eerie', 'abide'), ['gray','gray','gray','yellow','green'], 'eerie/abide');
 
-  // --- scoring (including duplicate-letter edge cases) ---
-  eq(mod.scoreGuess("adeal", "adeal"), ["green", "green", "green", "green", "green"], "exact");
-  eq(mod.scoreGuess("CRANE", "SlAtE"), ["gray", "gray", "green", "gray", "green"], "case-insensitive mix");
-  eq(mod.scoreGuess("crane", "adeal"), ["gray", "gray", "yellow", "gray", "yellow"], "known mix");
-  eq(mod.scoreGuess("geese", "eagle"), ["yellow", "yellow", "gray", "gray", "green"], "geese/eagle");
-  eq(mod.scoreGuess("babes", "abbey"), ["yellow", "yellow", "green", "green", "gray"], "babes/abbey");
-  eq(mod.scoreGuess("eerie", "abide"), ["gray", "gray", "gray", "yellow", "green"], "eerie/abide");
-  eq(mod.scoreGuess("array", "crane"), ["yellow", "green", "gray", "gray", "gray"], "array/crane");
-  check(mod.isWinningGuess("ADEAL", "adeal") && !mod.isWinningGuess("adeae", "adeal"), "isWinningGuess");
-  try { mod.scoreGuess("adeal", "adealx"); errors.push("mismatched scoring length should throw"); } catch (e) { /* expected */ }
+    // --- dates and deterministic daily answers
+    let now = new Date('2026-12-26T12:00:00Z');
+    const storeA = new game.GameStore({ words: WORDS, dictionary: GUESS_WORDS, storage: mkStorage(), now: () => now, dailyStartDate: start, rng: (() => { let x = 0.13; return () => { x = (x * 9301 + 49297) % 233280 / 233280; return x; }; })() });
+    const storeB = new game.GameStore({ words: WORDS, dictionary: GUESS_WORDS, storage: mkStorage(), now: () => now, dailyStartDate: start });
+    const today = storeA.todayInfo();
+    eq([today.puzzleNo, today.date, today.today], [26, '2026-12-26', '2026-12-26'], 'today info');
+    eq(game.puzzleNumberForDate('2026-12-01', start), 1, 'puzzle #1');
+    eq(game.puzzleDateForNumber(26, start), '2026-12-26', 'puzzle date');
+    eq(game.puzzleNumberForDate('2026-11-20', start), 1, 'before start clamps to #1');
+    eq([game.normalizeDateKey('2026-02-30'), game.normalizeDateKey('2026-12-26T00:00:00Z')], [null, '2026-12-26'], 'date normalization');
+    eq(storeA.wordCount(5), 110, '5-letter count'); eq(storeA.wordCount(6), 111, '6-letter count');
+    const a5 = storeA.dailyEntry(5, 26).word, a6 = storeA.dailyEntry(6, 26).word;
+    eq([storeB.dailyEntry(5, 26).word, storeB.dailyEntry(6, 26).word], [a5, a6], 'daily answers deterministic');
+    check(a5 !== storeA.dailyEntry(5, 27).word, 'next day answer differs');
 
-  // --- PKCE helpers (RFC 7636 Appendix B vector) ---
-  eq(await pkce.createCodeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "PKCE RFC vector");
-  const v1 = pkce.createCodeVerifier(); const v2 = pkce.createCodeVerifier();
-  check(/^[A-Za-z0-9_-]{43}$/.test(v1), `code_verifier format: ${v1}`);
-  check(v1 !== v2, "two code verifiers should differ");
-  eq(pkce.base64UrlEncode(new TextEncoder().encode("hello")), "aGVsbG8", "base64url encoding");
+    // --- Normal default: accepts Wordle dictionary words, rejects non-words
+    const st1 = mkStorage();
+    const store = new game.GameStore({ words: WORDS, dictionary: GUESS_WORDS, storage: st1, now: () => now, dailyStartDate: start });
+    eq(store.getPrefs('u1').difficulty, 'normal', 'default difficulty normal');
+    const g5 = store.newGame('u1', { length: 5, mode: 'daily' });
+    eq([g5.game.word_length, g5.game.puzzle_no, g5.game.mode, g5.created], [5, 26, 'daily', true], 'daily 5 game');
+    check(!('answer' in g5.game) && !('hint' in g5.game), 'no answer/hint leak in new daily game');
+    check(!JSON.stringify(g5.game).includes(a5), 'daily answer not serialized while playing');
+    const rAdieu = store.submitGuess('u1', 'adieu', { length: 5, mode: 'daily' });
+    eq([rAdieu.game.guesses_used, rAdieu.game.guesses.length, rAdieu.stats.played], [1, 1, 0], 'Normal accepts adieu');
+    eq(store.dailyEntry(5, 26).word, a5, 'archive/daily answer still deterministic');
+    expectError(() => store.submitGuess('u1', 'zzzzz', { length: 5, mode: 'daily' }), 400, "isn't in the accepted 5-letter word list", 'normal rejects zzzzz');
+    expectError(() => store.submitGuess('u1', 'abcd1', { length: 5, mode: 'daily' }), 400, 'letters A-Z', 'rejects digits');
+    expectError(() => store.submitGuess('u1', 'abc', { length: 5, mode: 'daily' }), 400, 'exactly 5 letters', 'rejects short');
+    expectError(() => store.submitGuess('u1', 'adieu', { length: 5, mode: 'daily' }), 400, 'already guessed', 'duplicate rejected');
+    eq(store.getState('u1', { length: 5, mode: 'daily' }).game.guesses_used, 1, 'errors do not consume guesses');
+    // Toggling difficulty keeps guesses (Normal-only words survive profile normalization).
+    store.setDifficulty('u1', 'hard');
+    eq(store.getPrefs('u1').difficulty, 'hard', 'difficulty saved');
+    eq(store.getState('u1', { length: 5, mode: 'daily' }).game.guesses.map(g => g.word), ['adieu'], 'hard toggle keeps normal guess');
+    expectError(() => store.submitGuess('u1', 'audio', { length: 5, mode: 'daily' }), 400, "Absolverdle 5-letter Hard Mode word list", 'Hard rejects audio');
+    eq(store.getState('u1', { length: 5, mode: 'daily' }).game.guesses_used, 1, 'hard rejection does not add guess');
+    const storeReloaded = new game.GameStore({ words: WORDS, dictionary: GUESS_WORDS, storage: st1, now: () => now, dailyStartDate: start });
+    eq(storeReloaded.getPrefs('u1').difficulty, 'hard', 'difficulty persists across store reload');
+    eq(storeReloaded.getState('u1', { length: 5, mode: 'daily' }).game.guesses.map(g => g.word), ['adieu'], 'normal guess persists in hard mode');
+    storeReloaded.setDifficulty('u1', 'normal');
+    // Hints: guess 3 category only, guess 6 category + description; answer never leaks before finish.
+    const wrong = WORDS['5'].map(w => w.word).filter(w => w !== a5 && w !== 'adieu');
+    expectError(() => storeReloaded.useHint('u1', { length: 5, mode: 'daily' }), 409, 'guess 3', 'hint locked at guess 2');
+    storeReloaded.submitGuess('u1', wrong[0], { length: 5, mode: 'daily' });
+    let st = storeReloaded.getState('u1', { length: 5, mode: 'daily' });
+    eq([st.game.guesses_used, st.game.hint_tier, st.game.can_hint], [2, 'category', true], 'category hint unlocks on guess 3');
+    let h = storeReloaded.useHint('u1', { length: 5, mode: 'daily' });
+    eq([h.game.hint_level, h.game.hint_tier], [1, null], 'category hint state');
+    eq(h.game.hint, { category: storeReloaded.byWord[5].get(a5).category }, 'category hint reveals category only');
+    check(!('description' in h.game.hint) && !('answer' in h.game) && !JSON.stringify(h.game).includes(a5), 'category hint does not leak answer/description');
+    expectError(() => storeReloaded.useHint('u1', { length: 5, mode: 'daily' }), 409, 'guess 6', 'category hint cannot be reused');
+    storeReloaded.submitGuess('u1', wrong[1], { length: 5, mode: 'daily' });
+    storeReloaded.submitGuess('u1', wrong[2], { length: 5, mode: 'daily' });
+    st = storeReloaded.getState('u1', { length: 5, mode: 'daily' });
+    eq([st.game.guesses_used, st.game.hint_tier, st.game.can_hint], [4, null, false], 'no hint on guess 5');
+    storeReloaded.submitGuess('u1', wrong[3], { length: 5, mode: 'daily' });
+    st = storeReloaded.getState('u1', { length: 5, mode: 'daily' });
+    eq([st.game.guesses_used, st.game.hint_tier, st.game.can_hint], [5, 'final', true], 'final hint unlocks on guess 6');
+    h = storeReloaded.useHint('u1', { length: 5, mode: 'daily' });
+    const entry = storeReloaded.byWord[5].get(a5);
+    eq(h.game.hint, { category: entry.category, description: entry.description }, 'final hint reveals category + description');
+    check(!('answer' in h.game) && !JSON.stringify(h.game).includes(a5), 'final hint still hides answer');
+    expectError(() => storeReloaded.useHint('u1', { length: 5, mode: 'daily' }), 409, 'All hints', 'no more hints');
+    const win = storeReloaded.submitGuess('u1', a5, { length: 5, mode: 'daily' });
+    eq([win.game.status, win.game.won, win.game.finished, win.game.answer.word], ['won', true, true, a5], 'won on guess 6');
+    eq(win.stats.played, 1, 'daily stats played incremented'); eq(win.stats.guess_distribution['6'], 1, 'guess distribution 6');
+    expectError(() => storeReloaded.submitGuess('u1', a5, { length: 5, mode: 'daily' }), 409, 'already over', 'cannot guess after finish');
+    // Repeated newGame on today's Daily returns the finished record (no replay).
+    const revisited = storeReloaded.newGame('u1', { length: 5, mode: 'daily' });
+    eq([revisited.created, revisited.game.finished, revisited.game.guesses_used], [false, true, 6], 'finished daily is not reset');
 
-  // --- word data basics ---
-  check(Array.isArray(WORDS["5"]) && WORDS["5"].length === 110, "5-letter words count");
-  check(Array.isArray(WORDS["6"]) && WORDS["6"].length === 111, "6-letter words count");
-  const words5 = WORDS["5"];
-  const answer = "adeal";
-  const entry = words5.find((e) => e.word === answer);
-  const wrong = words5.map((e) => e.word).filter((w) => w !== answer);
-  check(Boolean(entry && wrong.length >= 8), "test words available");
+    // --- 6-letter mode + dictionaries
+    const g6 = storeReloaded.newGame('u1', { length: 6, mode: 'daily' });
+    eq([g6.game.word_length, g6.game.puzzle_no, g6.game.guesses.length], [6, 26, 0], '6L daily separate from 5L');
+    const rAbacus = storeReloaded.submitGuess('u1', 'abacus', { length: 6, mode: 'daily' });
+    eq(rAbacus.game.guesses_used, 1, 'Normal accepts 6L dictionary word abacus');
+    storeReloaded.setDifficulty('u1', 'hard');
+    expectError(() => storeReloaded.submitGuess('u1', 'abduct', { length: 6, mode: 'daily' }), 400, 'Hard Mode word list', 'Hard rejects 6L dictionary word abduct');
+    storeReloaded.setDifficulty('u1', 'normal');
+    const wrong6 = WORDS['6'].map(w => w.word).filter(w => w !== a6 && w !== 'abacus');
+    storeReloaded.submitGuess('u1', wrong6[0], { length: 6, mode: 'daily' });
+    const win6 = storeReloaded.submitGuess('u1', a6, { length: 6, mode: 'daily' });
+    eq([win6.game.won, win6.game.guesses_used, win6.game.answer.word, win6.stats.played], [true, 3, a6, 1], '6L daily win');
+    eq(win6.stats.guess_distribution['3'], 1, '6L distribution');
+    eq(storeReloaded.getStats('u1', 5).played, 1, '5L stats independent from 6L');
+    eq(storeReloaded.archiveList('u1', 6).items.length, 25, 'archive count for 6L');
 
-  const makeStorage = () => {
-    const data = new Map();
-    return { data, getItem(k) { return data.has(k) ? data.get(k) : null; }, setItem(k, v) { data.set(k, String(v)); }, removeItem(k) { data.delete(k); } };
-  };
-  const makeRng = (word) => { const idx = words5.findIndex((e) => e.word === word); return () => (idx + 0.5) / words5.length; };
-  const makeStore = (storage, word = answer) => new mod.GameStore({ words: WORDS, storage, rng: makeRng(word) });
+    // --- streaks across simulated days (5-letter)
+    const st2 = mkStorage();
+    let clock = new Date('2026-12-20T12:00:00Z');
+    const streakStore = new game.GameStore({ words: WORDS, dictionary: GUESS_WORDS, storage: st2, now: () => clock, dailyStartDate: start });
+    const playDaily = (uid, len, winIt = true) => {
+      streakStore.newGame(uid, { length: len, mode: 'daily' });
+      const ans = streakStore.dailyEntry(len, streakStore.todayInfo().puzzleNo).word;
+      if (winIt) return streakStore.submitGuess(uid, ans, { length: len, mode: 'daily' }).stats;
+      return streakStore.giveUp(uid, { length: len, mode: 'daily' }).stats;
+    };
+    const d1 = playDaily('s', 5);
+    clock = new Date('2026-12-21T12:00:00Z');
+    const d2 = playDaily('s', 5);
+    clock = new Date('2026-12-23T12:00:00Z'); // skip 12-22 -> streak resets to 1
+    const d3 = playDaily('s', 5);
+    clock = new Date('2026-12-24T12:00:00Z');
+    const d4 = playDaily('s', 5, false); // loss resets streak to 0, keeps max
+    clock = new Date('2026-12-25T12:00:00Z');
+    const d5 = playDaily('s', 5);
+    clock = new Date('2026-12-26T12:00:00Z');
+    const d6 = playDaily('s', 5);
+    eq([d1.current_streak, d2.current_streak, d3.current_streak, d4.current_streak, d5.current_streak, d6.current_streak], [1, 2, 1, 0, 1, 2], 'daily streak across wins, gap and loss');
+    eq([d3.played, d4.max_streak, d6.played, d6.max_streak], [3, 2, 6, 2], 'streak played/max totals');
+    // Archive play & Free play do NOT change daily stats.
+    const statsBefore = JSON.stringify(streakStore.getStats('s', 5));
+    const arch = streakStore.newGame('s', { length: 5, mode: 'archive', archivePuzzleNo: 3 });
+    eq([arch.game.puzzle_no, arch.game.puzzle_date, arch.created], [3, '2026-12-03', true], 'archive game #3');
+    const archWin = streakStore.submitGuess('s', streakStore.dailyEntry(5, 3).word, { length: 5, mode: 'archive', archivePuzzleNo: 3 });
+    eq(archWin.game.won, true, 'archive can be won'); eq(archWin.stats.played, 6, 'archive win not counted in daily stats');
+    eq(JSON.stringify(streakStore.getStats('s', 5)), statsBefore, 'archive leaves stats identical');
+    const archiveList = streakStore.archiveList('s', 5);
+    eq(archiveList.items[0].puzzle_no, 25, 'archive newest is yesterday');
+    const item3 = archiveList.items.find(i => i.puzzle_no === 3);
+    eq([item3.status, item3.won, item3.guesses_used], ['won', true, 1], 'archive list shows won #3');
+    eq(archiveList.items.find(i => i.puzzle_no === 1).status, 'unplayed', 'archive unplayed');
+    // archive win visible again with same record
+    const archAgain = streakStore.newGame('s', { length: 5, mode: 'archive', archivePuzzleNo: 3 });
+    eq([archAgain.created, archAgain.game.finished, archAgain.game.won], [false, true, true], 'archive resumes finished record');
+    // Free play: active resumes, after finish starts a new random game, stats untouched.
+    const free1 = streakStore.newGame('s', { length: 5, mode: 'free' });
+    eq([free1.game.mode, free1.game.puzzle_no, free1.created], ['free', null, true], 'free game created');
+    const freeSame = streakStore.newGame('s', { length: 5, mode: 'free' });
+    eq([freeSame.created, freeSame.game.id], [false, free1.game.id], 'free active resumes');
+    const freeLost = streakStore.giveUp('s', { length: 5, mode: 'free' });
+    eq([freeLost.game.status, freeLost.stats.played], ['lost', 6], 'free give-up not counted');
+    const free2 = streakStore.newGame('s', { length: 5, mode: 'free' });
+    eq([free2.created, free2.game.status === 'playing'], [true, true], 'free finished starts new random round');
+    check(free2.game.id !== free1.game.id && free2.game.answer === undefined, 'new free round id differs and answer hidden');
+    eq(streakStore.getPrefs('s'), { length: 5, mode: 'free', archivePuzzleNo: null, difficulty: 'normal' }, 'prefs saved per player');
 
-  // --- hint schedule + win on guess 6 ---
-  const storage = makeStorage();
-  const store = makeStore(storage);
-  const created = store.newGame("u:flow");
-  eq([created.created, created.game.can_hint, created.game.hint_tier, created.game.hint_level, created.game.guesses_left], [true, false, null, 0, 6], "new game public view");
-  check(!("answer" in created.game) && !("hint" in created.game), "new game must not include answer or hint");
-  check(!JSON.stringify(created.game).includes(answer) && !JSON.stringify(created.game).includes(entry.description), "new game leaks answer or description");
-  const resumed = store.newGame("u:flow");
-  eq([resumed.created, resumed.game.id], [false, created.game.id], "resume active round");
-  expectError(() => store.useHint("u:flow"), 409, "guess 3", "hint locked before guess 3");
-  store.submitGuess("u:flow", wrong[0]);
-  expectError(() => store.useHint("u:flow"), 409, "guess 3", "hint still locked on guess 2");
-  const afterTwo = store.submitGuess("u:flow", wrong[1]);
-  eq([afterTwo.game.hint_tier, afterTwo.game.can_hint], ["category", true], "hint unlocks on guess 3");
-  const hint1 = store.useHint("u:flow");
-  eq([hint1.game.hint_level, hint1.game.category_hinted, hint1.game.description_hinted, hint1.game.can_hint, hint1.game.hint_tier], [1, true, false, false, null], "category hint state");
-  eq(hint1.game.hint, { category: entry.category }, "category hint reveals category only");
-  check(!("description" in hint1.game.hint) && !("answer" in hint1.game), "category hint leaks description or answer");
-  check(!JSON.stringify(hint1.game).includes(entry.description) && !JSON.stringify(hint1.game).includes(answer), "category hint serialized leak");
-  eq([hint1.stats.played, hint1.stats.wins, hint1.stats.current_streak], [0, 0, 0], "hint is free");
-  expectError(() => store.useHint("u:flow"), 409, "guess 6", "category hint cannot be reused");
-  store.submitGuess("u:flow", wrong[2]);
-  store.submitGuess("u:flow", wrong[3]);
-  const beforeFinal = store.getState("u:flow");
-  eq([beforeFinal.game.guesses_used, beforeFinal.game.can_hint, beforeFinal.game.hint_tier], [4, false, null], "no hint on guess 5");
-  expectError(() => store.useHint("u:flow"), 409, "guess 6", "final hint locked on guess 5");
-  const afterFive = store.submitGuess("u:flow", wrong[4]);
-  eq([afterFive.game.guesses_used, afterFive.game.can_hint, afterFive.game.hint_tier], [5, true, "final"], "final hint unlocks on guess 6");
-  const hint2 = store.useHint("u:flow");
-  eq([hint2.game.hint_level, hint2.game.description_hinted, hint2.game.can_hint, hint2.game.hint_tier], [2, true, false, null], "final hint state");
-  eq(hint2.game.hint, { category: entry.category, description: entry.description }, "final hint reveals category + description");
-  check(!("answer" in hint2.game) && !JSON.stringify(hint2.game).includes(answer), "final hint still hides answer word");
-  expectError(() => store.useHint("u:flow"), 409, "All hints", "no hint after final hint");
-  const win6 = store.submitGuess("u:flow", answer);
-  eq([win6.game.status, win6.game.finished, win6.game.won, win6.game.guesses_used, win6.outcome.completed], ["won", true, true, 6, true], "win on guess 6");
-  eq(win6.game.answer, { word: answer, category: entry.category, description: entry.description }, "finished view answer");
-  eq(win6.game.hint, { category: entry.category, description: entry.description }, "finished view hint");
-  eq([win6.stats.played, win6.stats.wins, win6.stats.losses, win6.stats.win_rate, win6.stats.current_streak, win6.stats.max_streak], [1, 1, 0, 100, 1, 1], "win stats");
-  eq(win6.stats.guess_distribution, { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1 }, "win distribution");
-  eq(store.getState("u:flow").game, null, "finished round is no longer active");
-  expectError(() => store.submitGuess("u:flow", wrong[0]), 409, "No round in progress", "no guesses after finish");
-  expectError(() => store.useHint("u:flow"), 409, "No round in progress", "no hints after finish");
+    // --- custom words (merged) are accepted in Hard Mode and Normal Mode
+    const custom = [{ word: 'zarvox', length: 6, category: 'Creature / Flora', description: 'Lab-made test creature.' }];
+    const merged = ws.mergeWordLists(WORDS, custom);
+    eq([merged['5'].length, merged['6'].length], [110, 112], 'merge adds custom word');
+    const st3 = mkStorage();
+    const customStore = new game.GameStore({ words: merged, dictionary: GUESS_WORDS, storage: st3, now: () => new Date('2026-12-26T12:00:00Z'), dailyStartDate: start });
+    customStore.setDifficulty('u:c', 'hard');
+    customStore.newGame('u:c', { length: 6, mode: 'daily' });
+    eq(customStore.submitGuess('u:c', 'zarvox', { length: 6, mode: 'daily' }).game.guesses_used, 1, 'custom word accepted in Hard Mode');
 
-  // --- skipping the category hint: final hint reveals everything ---
-  const storeSkip = makeStore(makeStorage());
-  storeSkip.newGame("u:skip");
-  for (let i = 0; i < 5; i++) storeSkip.submitGuess("u:skip", wrong[i]);
-  const skipState = storeSkip.getState("u:skip");
-  eq([skipState.game.hint_tier, skipState.game.category_hinted], ["final", false], "skip category hint available at guess 6");
-  const skipHint = storeSkip.useHint("u:skip");
-  eq([skipHint.game.hint_level, skipHint.game.category_hinted, skipHint.game.description_hinted], [2, true, true], "final hint fills both");
-  eq(skipHint.game.hint, { category: entry.category, description: entry.description }, "final hint after skipping category");
+    // --- word manager helpers
+    const existing = [...WORDS['5'], ...WORDS['6']].map(w => w.word);
+    check(!ws.validateWordInput({ word: 'cross', category: 'x', description: 'A valid description here.' }, existing).ok, 'duplicate rejected');
+    check(ws.validateWordInput({ word: 'ab', category: 'x', description: 'A valid description here.' }, existing).errors.some(e => e.includes('5 or 6')), 'short rejected');
+    check(ws.validateWordInput({ word: 'abc1d', category: 'x', description: 'A valid description here.' }, existing).errors.some(e => e.includes('A-Z')), 'digits rejected');
+    check(ws.validateWordInput({ word: 'Zarvox', category: 'Creature / Flora', description: 'Zarvox is a lab creature.' }, existing).errors.some(e => e.includes('must not contain')), 'spoiler description rejected');
+    check(ws.validateWordInput({ word: 'Zarvox', category: '', description: 'A lab-made test creature.' }, existing).errors.some(e => e.includes('category')), 'category required');
+    const good = ws.validateWordInput({ word: ' Zarvox ', category: 'Creature / Flora', description: 'A lab-made test creature.' }, existing);
+    ok_check: {
+      if (!good.ok || good.entry.word !== 'zarvox' || good.entry.length !== 6) errors.push('valid custom word entry');
+    }
+    const jsExport = ws.makeWordlistsJs(merged, { title: 'Test' });
+    check(jsExport.includes('export const WORDS =') && jsExport.includes('"zarvox"'), 'wordlists.js export contains custom word');
+    const csv = ws.wordsToCsv(merged);
+    check(csv.startsWith('"Word","Length","Category","Description"') && csv.includes('"zarvox","6","Creature / Flora"'), 'CSV export contains custom word');
+    results.csvLines = csv.split('\r\n').length - 1;
+    // Load/save custom words via storage
+    const cs = mkStorage();
+    ws.saveCustomWords(custom, cs);
+    eq(ws.loadCustomWords(cs), custom, 'custom words persist in storage');
+    ws.saveCustomWords([], cs);
+    eq(ws.loadCustomWords(cs), [], 'custom words can be cleared');
 
-  // --- validation, duplicates, wins, streaks and give up ---
-  const statsStorage = makeStorage();
-  const storeStats = makeStore(statsStorage);
-  storeStats.newGame("u:stats");
-  const g = storeStats.getState("u:stats").game;
-  eq(g.id, 1, "first game id");
-  expectError(() => storeStats.submitGuess("u:stats", "abc"), 400, "exactly 5", "short guess");
-  expectError(() => storeStats.submitGuess("u:stats", "abcdef"), 400, "exactly 5", "long guess");
-  expectError(() => storeStats.submitGuess("u:stats", "abcd1"), 400, "letters A-Z", "non-letter guess");
-  expectError(() => storeStats.submitGuess("u:stats", "abcd\u00e9"), 400, "letters A-Z", "non-ascii guess");
-  expectError(() => storeStats.submitGuess("u:stats", "zzzzz"), 400, "isn't in the Absolverdle 5-letter word list", "word not in list");
-  eq(storeStats.getState("u:stats").stats.played, 0, "invalid guesses do not count");
-  storeStats.submitGuess("u:stats", wrong[0]);
-  expectError(() => storeStats.submitGuess("u:stats", wrong[0]), 400, "already guessed", "duplicate guess");
-  expectError(() => storeStats.submitGuess("u:stats", ` ${wrong[0].toUpperCase()} `), 400, "already guessed", "duplicate normalized guess");
-  const winStats = storeStats.submitGuess("u:stats", ` ${answer.toUpperCase()} `);
-  eq([winStats.game.won, winStats.outcome.completed, winStats.stats.guess_distribution["2"]], [true, true, 1], "win with normalized answer");
-  const second = storeStats.newGame("u:stats");
-  check(second.created && second.game.id === 2 && second.game.answer !== undefined === false, "new round after win");
-  const secondAnswer = JSON.parse(statsStorage.getItem("absolverdle.profile.v2.u:stats")).game.answer;
-  storeStats.submitGuess("u:stats", secondAnswer);
-  const third = storeStats.newGame("u:stats");
-  const thirdAnswer = JSON.parse(statsStorage.getItem("absolverdle.profile.v2.u:stats")).game.answer;
-  storeStats.submitGuess("u:stats", wrong.find((w) => w !== thirdAnswer));
-  const gaveUp = storeStats.giveUp("u:stats");
-  eq([gaveUp.game.status, gaveUp.game.won, gaveUp.game.finished, gaveUp.game.answer.word], ["lost", false, true, thirdAnswer], "give up result");
-  eq([gaveUp.stats.played, gaveUp.stats.wins, gaveUp.stats.losses, gaveUp.stats.win_rate, gaveUp.stats.current_streak, gaveUp.stats.max_streak], [3, 2, 1, 66.7, 0, 2], "stats after win, win, loss");
-  eq(gaveUp.stats.guess_distribution, { "1": 1, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0 }, "distribution after mixed rounds");
-  expectError(() => storeStats.giveUp("u:stats"), 409, "No round in progress", "double give up");
-  const fourth = storeStats.newGame("u:stats");
-  const fourthAnswer = JSON.parse(statsStorage.getItem("absolverdle.profile.v2.u:stats")).game.answer;
-  const fourWrong = wrong.filter((w) => w !== fourthAnswer).slice(0, 6);
-  let lastLoss = null;
-  for (let i = 0; i < 6; i++) lastLoss = storeStats.submitGuess("u:stats", fourWrong[i]);
-  eq([lastLoss.game.status, lastLoss.game.guesses_used, lastLoss.stats.current_streak, lastLoss.stats.max_streak], ["lost", 6, 0, 2], "six wrong guesses lose");
-  eq(lastLoss.stats.played, 4, "loss counted once");
+    // --- group-results helpers (no network)
+    eq(gr.parseWebhookUrl('https://discord.com/api/webhooks/123456789012345678/abc-DEF_123'), { id: '123456789012345678', token: 'abc-DEF_123', base: 'https://discord.com/api/webhooks/123456789012345678/abc-DEF_123' }, 'valid webhook url parsed');
+    eq([gr.parseWebhookUrl('https://example.com/hook'), gr.parseWebhookUrl('http://discord.com/api/webhooks/1/a'), gr.parseWebhookUrl('')], [null, null, null], 'invalid webhook urls rejected');
+    eq(gr.buildPlayNowUrl('123456789012345678', 'https://site.example/'), 'https://discord.com/activities/123456789012345678', 'Play now activity deep link');
+    eq(gr.buildPlayNowUrl('', 'https://charliedontcode.github.io/Absolverdle/'), 'https://charliedontcode.github.io/Absolverdle/', 'Play now site fallback');
+    const demo = gr.demoPlayers(5, null);
+    eq([demo.length, demo[0].scoreLabel, demo[1].scoreLabel, demo[2].scoreLabel], [3, '3/6', '5/6', 'X/6'], 'demo players 3/6, 5/6, X/6');
+    eq([demo[0].rows.length, demo[0].rows[2].length, demo[2].rows[5].length], [6, 5, 5], 'demo grids have six 5-wide rows');
+    const demo6 = gr.demoPlayers(6, null);
+    eq([demo6[0].rows[0].length, demo6[1].rows[4].length], [6, 6], 'demo 6L grids are six wide');
+    const realPlayer = gr.playerFromGame({ user: { id: 'discord:1', display_name: 'Tester', avatar_url: null }, game: { finished: true, won: true, mode: 'daily', puzzle_no: 26, word_length: 6, guesses_used: 2, max_guesses: 6, guesses: [{ word: 'abacus', score: ['gray','gray','gray','gray','gray','gray'] }, { word: a6, score: ['green','green','green','green','green','green'] }] }, stats: { current_streak: 4 } });
+    eq([realPlayer.name, realPlayer.streak, realPlayer.scoreLabel, realPlayer.won, realPlayer.rows.length, realPlayer.rows[1].length], ['Tester', 4, '2/6', true, 2, 6], 'playerFromGame');
+    const withReal = gr.demoPlayers(6, realPlayer);
+    eq([withReal.length, withReal[0].name, withReal[1].scoreLabel, withReal[2].scoreLabel], [3, 'Tester', '3/6', 'X/6'], 'demo players use real player when finished');
+    const payload = gr.buildGroupMessagePayload({ players: demo, puzzleNo: 26, length: 5, dateLabel: 'Dec 26, 2026', playNowUrl: 'https://discord.com/activities/123456789012345678', demo: true });
+    check(payload.content.includes('Absolverdle No. 26 · 5 letters') && payload.content.includes('🥳 3/6: @Prospect') && payload.content.includes('X/6: @Moros'), 'payload content summary');
+    check(payload.content.includes('14 day streak'), 'payload mentions group streak');
+    eq(payload.components[0].components[0], { type: 2, style: 5, label: 'Play now!', url: 'https://discord.com/activities/123456789012345678' }, 'link button component');
+    eq(payload.embeds[0].image.url, 'attachment://absolverdle-result.png', 'image attachment embed');
+    eq(payload.attachments[0].filename, 'absolverdle-result.png', 'attachment descriptor');
 
-  // --- persistence across store instances (page reload simulation) ---
-  const persistedStorage = makeStorage();
-  const p1 = makeStore(persistedStorage);
-  const pGame = p1.newGame("u:persist").game;
-  p1.submitGuess("u:persist", wrong[0]);
-  p1.submitGuess("u:persist", wrong[1]);
-  p1.useHint("u:persist");
-  const p2 = makeStore(persistedStorage);
-  const reloaded = p2.getState("u:persist").game;
-  eq([reloaded.id, reloaded.guesses_used, reloaded.guesses.length, reloaded.hint_level, reloaded.category_hinted, reloaded.description_hinted], [pGame.id, 2, 2, 1, true, false], "round resumes after reload");
-  eq(reloaded.hint, { category: entry.category }, "hint state persists after reload");
-  check(!("description" in reloaded.hint), "reloaded category hint hides description");
-  const pWin = p2.submitGuess("u:persist", answer);
-  eq([pWin.game.won, pWin.stats.played, pWin.stats.wins, pWin.stats.guess_distribution["3"]], [true, 1, 1, 1], "finish after reload");
-  const p3 = makeStore(persistedStorage);
-  const persistedStats = p3.getState("u:persist").stats;
-  eq([persistedStats.played, persistedStats.wins, persistedStats.current_streak, persistedStats.max_streak], [1, 1, 1, 1], "stats persist after reload");
+    // --- canvas result card renders (3-player and 1-player)
+    const canvas = document.createElement('canvas');
+    await gr.renderGroupCard(canvas, { title: 'Absolverdle No. 26', players: withReal, length: 6 });
+    eq([canvas.width, canvas.height], [2000, 864], 'group canvas 2x resolution');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonBg = 0; for (let i = 0; i < data.length; i += 4 * 101) { if (data[i] > 40 || data[i+1] > 60 || data[i+2] > 50) nonBg++; }
+    check(nonBg > 0, 'canvas card is not blank');
+    results.canvasBytes = canvas.toDataURL('image/png').length;
+    const blob = await gr.canvasToBlob(canvas);
+    eq([blob.type, blob.size > 20000], ['image/png', true], 'canvas PNG blob');
+    // avatar that fails to load falls back to initials and does not taint the canvas
+    const canvas2 = document.createElement('canvas');
+    await gr.renderGroupCard(canvas2, { title: 'Absolverdle No. 26', players: demo, length: 5 });
+    const url2 = canvas2.toDataURL('image/png'); check(url2.startsWith('data:image/png;base64,'), 'card with failed avatar still exportable');
 
-  // --- corrupted storage does not crash; finished round gives new answer ---
-  const brokenStorage = { getItem() { return "{not json"; }, setItem() { throw new Error("quota"); }, removeItem() {} };
-  const broken = makeStore(brokenStorage);
-  const brokenGame = broken.newGame("u:broken");
-  check(brokenGame.created && brokenGame.game.guesses.length === 0, "corrupted storage recovers");
-  broken.submitGuess("u:broken", wrong[0]);
-  eq(broken.getState("u:broken").game.guesses_used, 1, "quota failure falls back to memory");
-
-  return { errors };
+    results.today = today; results.a5 = a5; results.a6 = a6;
+    results.errors = errors;
+    return results;
+  } catch (e) {
+    errors.push('EXCEPTION: ' + (e && e.stack ? e.stack : e));
+    results.errors = errors;
+    return results;
+  }
 }
 """
 
 
-@unittest.skipUnless(BROWSER, BROWSER_REASON)
+@unittest.skipUnless(HAS_PLAYWRIGHT and BROWSER, BROWSER_REASON)
 class BrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        handler = functools.partial(_QuietStaticHandler, directory=str(ROOT))
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        from preview import make_server
+
+        cls.server = make_server(0, "127.0.0.1")
         cls.port = cls.server.server_address[1]
         cls.base_url = f"http://127.0.0.1:{cls.port}"
         cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
@@ -368,253 +566,347 @@ class BrowserTests(unittest.TestCase):
             cls.server.server_close()
             cls.thread.join(timeout=5)
 
-    def open_page(self, viewport=None, permissions=None, url_path="/index.html"):
+    def open_page(self, viewport=None, permissions=None, url_path="/index.html", accept_downloads=True):
         context = self.browser.new_context(
             viewport=viewport or {"width": 1180, "height": 760},
             device_scale_factor=1,
             permissions=permissions or [],
+            accept_downloads=accept_downloads,
         )
         page = context.new_page()
         messages = []
         page.on("console", lambda msg: messages.append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
         page.on("pageerror", lambda err: messages.append(f"pageerror: {err}"))
+        page.on("dialog", lambda dialog: dialog.accept())
         page.goto(self.base_url + url_path, wait_until="networkidle")
-        page.wait_for_selector("#app:not(.hidden)", timeout=8000)
-        page.wait_for_timeout(150)
+        if "studio.html" in url_path:
+            page.wait_for_selector("#wordForm", state="attached", timeout=8000)
+        else:
+            page.wait_for_selector("#app:not(.hidden)", timeout=8000)
+        page.wait_for_timeout(200)
         self.addCleanup(context.close)
         return page, messages
 
-    def wait_unlocked(self, page):
+    def wait_unlocked(self, page, timeout=5000):
         page.wait_for_timeout(80)
-        page.wait_for_function("() => !document.querySelector('#keyboard').classList.contains('is-locked')", timeout=5000)
-        page.wait_for_timeout(80)
+        page.wait_for_function("() => !document.querySelector('#keyboard').classList.contains('is-locked')", timeout=timeout)
+        page.wait_for_timeout(100)
 
     def type_guess(self, page, word):
         page.keyboard.type(word, delay=8)
         page.keyboard.press("Enter")
+        page.wait_for_timeout(120)
         self.wait_unlocked(page)
 
-    def test_js_engine_scoring_hint_schedule_stats_and_persistence(self):
+    def answers(self, page):
+        return page.evaluate(
+            """async () => {
+              const g = await import('/static/game.js'); const { WORDS } = await import('/static/wordlists.js');
+              const cfg = (window.ABSOLDERDLE_CONFIG || {});
+              const s = new g.GameStore({ words: WORDS, dailyStartDate: cfg.DAILY_START_DATE || g.DEFAULT_DAILY_START_DATE });
+              const t = s.todayInfo();
+              return { puzzleNo: t.puzzleNo, today: t.today, a5: s.dailyEntry(5, t.puzzleNo).word, a6: s.dailyEntry(6, t.puzzleNo).word,
+                arch25_5: s.dailyEntry(5, Math.max(1, t.puzzleNo - 1)).word, arch24_6: s.dailyEntry(6, Math.max(1, t.puzzleNo - 2)).word };
+            }"""
+        )
+
+    def test_js_engine_difficulties_modes_daily_archive_custom_words_and_group_card(self):
         page, messages = self.open_page()
-        # Force guest/demo mode in case this test runs in an environment with a parent frame.
         result = page.evaluate(JS_ENGINE_TESTS)
         self.assertEqual(result["errors"], [])
         self.assertEqual(messages, [])
+        self.assertEqual(result["today"]["puzzleNo"], 26)
 
-    def test_ui_guest_hint_schedule_result_and_give_up(self):
-        page, messages = self.open_page(viewport={"width": 1180, "height": 760}, permissions=["clipboard-read", "clipboard-write"])
-        words = page.evaluate("async () => (await import('./static/wordlists.js')).WORDS['5']")
-        by_word = {entry["word"]: entry for entry in words}
-        profile = json.loads(page.evaluate("localStorage.getItem('absolverdle.profile.v2.guest')"))
-        answer = profile["game"]["answer"]
-        entry = by_word[answer]
-        wrong = [w for w in by_word if w != answer][:5]
-
-        # Initial state: hint locked until guess 3.
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Hint at guess 3", page.inner_text("#hintBtn"))
-        self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
-        sidebar = page.inner_text("#sideHint").lower()
-        self.assertIn("category", sidebar)
-        self.assertIn("guess 3", sidebar)
-        self.assertIn("guess 6", sidebar)
-        self.assertFalse(page.locator("#resultPanel").is_visible())
-
-        # Guess 1: hint is still locked.
-        self.type_guess(page, wrong[0])
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Hint at guess 3", page.inner_text("#hintBtn"))
-
-        # Guess 2 -> guess 3: category hint becomes available.
-        self.type_guess(page, wrong[1])
-        self.assertFalse(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Category hint", page.inner_text("#hintBtn"))
-        self.assertFalse(page.locator("#sideHint [data-action='hint']").is_disabled())
-
-        page.click("#hintBtn")
-        page.wait_for_selector("#hintBanner:not(.hidden)", timeout=3000)
+    def test_ui_daily_normal_vs_hard_six_letters_archive_free_and_persistence(self):
+        page, messages = self.open_page(permissions=["clipboard-read", "clipboard-write"])
+        info = self.answers(page)
+        a5, a6 = info["a5"], info["a6"]
+        # Default state: Daily 5 letters, Normal mode, 30 tiles.
+        self.assertEqual(page.locator(".tile").count(), 30)
+        self.assertIn("Normal", page.inner_text("#difficultyBtn"))
+        self.assertIn(f"Daily #{info['puzzleNo']}", page.inner_text("#dailyModeBtn"))
+        self.assertEqual(" ".join(page.locator("#lengthToggle .seg-btn.active").inner_text().split()), "5 letters")
+        self.assertIn("Daily stats · 5 letters", page.inner_text("#sideStats .card-title"))
+        # Normal accepts a Wordle-only word.
+        self.type_guess(page, "adieu")
+        self.assertEqual(page.locator(".row-active").count(), 1)
+        self.assertEqual(page.locator(".tile").count(), 30)
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 5)
+        self.assertIn("Guess 2 of 6", page.inner_text("#messageBar"))
+        # Hard Mode rejects a second Wordle-only word.
+        page.click("#difficultyBtn")
         page.wait_for_timeout(150)
-        banner = page.inner_text("#hintBanner")
-        self.assertIn(entry["category"], banner)
-        self.assertNotIn(entry["description"], banner)
-        self.assertNotIn(entry["description"], page.inner_text("#sideHint"))
-        self.assertNotIn(entry["description"], page.inner_text("body"))
-        self.assertIn("guess 6", banner.lower())
-        self.assertIn("full description unlocks on guess 6", page.inner_text("#messageBar").lower())
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Final hint at guess 6", page.inner_text("#hintBtn"))
-        self.assertFalse(page.locator("#sideHint [data-action='hint']").count())
-
-        # Guesses 3 and 4: still waiting for guess 6.
-        self.type_guess(page, wrong[2])
-        self.type_guess(page, wrong[3])
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Final hint at guess 6", page.inner_text("#hintBtn"))
-
-        # Guess 5 -> guess 6: final hint unlocks the full description.
-        self.type_guess(page, wrong[4])
-        self.assertFalse(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Final hint", page.inner_text("#hintBtn"))
-        self.assertNotIn("at guess", page.inner_text("#hintBtn"))
-        page.click("#hintBtn")
-        page.wait_for_function(
-            "(desc) => document.querySelector('#hintBanner').innerText.includes(desc)",
-            arg=entry["description"],
-            timeout=3000,
-        )
-        self.assertIn(entry["description"], page.inner_text("#hintBanner"))
-        self.assertIn(entry["description"], page.inner_text("#sideHint"))
-        self.assertIn("Final hint revealed", page.inner_text("#messageBar"))
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("All hints used", page.inner_text("#hintBtn"))
-        self.assertFalse(page.locator("#resultPanel").is_visible())
-
-        # Guess 6: solve the round.
-        self.type_guess(page, answer)
-        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=4000)
-        page.wait_for_timeout(200)
-        self.assertEqual(page.inner_text(".result-title"), "Solved in 6 of 6!")
-        self.assertEqual("".join(page.locator(".result-answer .answer-tile").all_inner_texts()), answer.upper())
-        clue_text = page.inner_text(".result-clue")
-        self.assertIn(entry["category"], clue_text)
-        self.assertIn(entry["description"], clue_text)
-        self.assertTrue(page.locator("#actionsRow").is_hidden())
-        self.assertTrue(page.locator("#keyboard.is-disabled").is_visible())
-        self.assertTrue(page.locator(".key").first.is_disabled())
-        stat_values = page.locator("#sideStats .stat-value").all_inner_texts()
-        self.assertEqual(stat_values, ["1", "100", "1", "1"])
-        self.assertEqual(page.locator("#sideStats .dist-row.current .dist-count").inner_text(), "1")
-
-        # Copy result uses the emoji grid.
+        self.assertIn("Hard Mode", " ".join(page.inner_text("#difficultyBtn").split()))
+        page.keyboard.type("audio", delay=5)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(250)
+        self.assertIn("Hard Mode word list", page.inner_text("#messageBar"))
+        profile = page.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest'))")
+        self.assertEqual(profile["games"][f"daily:5:{info['puzzleNo']}"]["guesses"], ["adieu"])
+        self.assertEqual(profile["prefs"]["difficulty"], "hard")
+        for _ in range(5):
+            page.keyboard.press("Backspace")
+        # Back to Normal, win the Daily.
+        page.click("#difficultyBtn")
+        page.wait_for_timeout(150)
+        self.assertIn("Normal", page.inner_text("#difficultyBtn"))
+        self.type_guess(page, a5)
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=5000)
+        page.wait_for_timeout(350)
+        self.assertIn("2 of 6", page.inner_text(".result-title"))
+        self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
+        self.assertEqual([b.strip() for b in page.locator("#resultPanel button").all_inner_texts()], ["Free play", "Copy result", "Save image"])
+        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
+        self.assertEqual([page.locator("#sideStats .dist-count").nth(i).inner_text() for i in range(6)], ["0", "1", "0", "0", "0", "0"])
+        # Copy result (emoji grid with puzzle number + length).
         page.click("#copyBtn")
         page.wait_for_timeout(150)
-        self.assertIn("Copied", page.inner_text("#copyBtn"))
-        clip = page.evaluate("navigator.clipboard.readText()")
-        self.assertIn("Absolverdle", clip)
-        self.assertIn("6/6", clip)
-        self.assertEqual(clip.count("\n🟩🟩🟩🟩🟩"), 1)
-
-        # Play again resets the board and keeps stats.
+        clip = page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n")
+        self.assertTrue(clip.startswith(f"Absolverdle #{info['puzzleNo']} · 5 letters · 2/6\n"), repr(clip[:60]))
+        self.assertEqual(len(clip.split("\n")), 3)
+        # Save image downloads a custom result PNG.
+        with page.expect_download(timeout=8000) as dl:
+            page.click("#saveImageBtn")
+        self.assertEqual(dl.value.suggested_filename, f"absolverdle-{info['puzzleNo']}-5letters.png")
+        page.wait_for_timeout(250)
+        # Primary -> Free play (5 letters).
         page.click("#playAgainBtn")
         page.wait_for_selector("#resultPanel.hidden", state="attached", timeout=3000)
-        page.wait_for_timeout(200)
+        page.wait_for_timeout(350)
+        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.assertEqual(page.locator(".tile").count(), 30)
         self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
-        self.assertTrue(page.locator("#hintBtn").is_disabled())
-        self.assertIn("Hint at guess 3", page.inner_text("#hintBtn"))
-        self.assertEqual(page.locator(".tile").filter(has_text=re.compile(r"\w")).count(), 0)
-        self.assertEqual(page.locator("#sideStats .stat-value").first.inner_text(), "1")
-        profile2 = json.loads(page.evaluate("localStorage.getItem('absolverdle.profile.v2.guest')"))
-        answer2 = profile2["game"]["answer"]
-
-        # Give up: cancel keeps the round; confirm reveals the answer and counts a loss.
-        page.click("#giveUpBtn")
-        page.wait_for_selector("#confirmDialog[open]", timeout=2000)
-        self.assertIn("Give up this round?", page.inner_text("#confirmDialogTitle"))
-        page.click("#confirmCancelBtn")
-        page.wait_for_selector("#confirmDialog[open]", state="detached", timeout=2000)
-        self.assertFalse(page.locator("#resultPanel").is_visible())
-        page.click("#giveUpBtn")
-        page.wait_for_selector("#confirmDialog[open]", timeout=2000)
-        page.click("#confirmGiveUpBtn")
-        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=3000)
-        page.wait_for_timeout(200)
-        self.assertEqual(page.inner_text(".result-title"), "The answer was…")
-        self.assertEqual("".join(page.locator(".result-answer .answer-tile").all_inner_texts()), answer2.upper())
-        self.assertIn("ROUND OVER", page.inner_text(".result-kicker").upper())
-        stats = page.locator("#sideStats .stat-value").all_inner_texts()
-        self.assertEqual(stats, ["2", "50", "0", "1"])
-
-        # Header dialogs work and return focus to the board.
-        page.click("#statsBtn")
-        page.wait_for_selector("#statsDialog[open]", timeout=2000)
-        stats_dialog = page.inner_text("#statsModalBody").lower()
-        self.assertIn("played", stats_dialog)
-        self.assertIn("this browser", stats_dialog)
-        page.keyboard.press("Escape")
-        page.wait_for_selector("#statsDialog[open]", state="detached", timeout=2000)
-        page.wait_for_function("() => document.activeElement && document.activeElement.id === 'board'", timeout=1500)
-        self.assertEqual(page.evaluate("document.activeElement.id"), "board")
-        page.click("#helpBtn")
-        page.wait_for_selector("#helpDialog[open]", timeout=2000)
-        help_text = page.inner_text("#helpDialog").lower()
-        self.assertIn("guess 3", help_text)
-        self.assertIn("final guess (6)", help_text)
-        self.assertIn("full description", help_text)
-        page.click("#helpDialog [data-close-dialog].btn")
-        page.wait_for_selector("#helpDialog[open]", state="detached", timeout=2000)
-
-        self.assertEqual(messages, [])
-
-    def test_ui_reload_resume_sidebar_hint_and_mobile_layout(self):
-        # Desktop: sidebar hint button, typed tiles, reload/resume.
-        page, messages = self.open_page()
-        words = page.evaluate("async () => (await import('./static/wordlists.js')).WORDS['5']")
-        by_word = {e["word"]: e for e in words}
-        profile = json.loads(page.evaluate("localStorage.getItem('absolverdle.profile.v2.guest')"))
-        answer = profile["game"]["answer"]
-        entry = by_word[answer]
-        wrong = [w for w in by_word if w != answer][:3]
-        # Typed-but-not-submitted letters appear on the board, then Backspace removes them.
-        page.keyboard.type("abc")
-        row = page.locator(".board-row.row-active .tile").all_inner_texts()
-        self.assertEqual(row, ["A", "B", "C", "", ""])
-        page.keyboard.press("Backspace")
-        row = page.locator(".board-row.row-active .tile").all_inner_texts()
-        self.assertEqual(row, ["A", "B", "", "", ""])
+        # Switch to 6 letters while in Free play: still Free play, 36 tiles, accepts dictionary guess.
+        page.click('#lengthToggle button[data-length="6"]')
+        page.wait_for_timeout(350)
+        self.assertEqual(page.locator(".tile").count(), 36)
+        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.type_guess(page, "abacus")
+        self.assertIn("Guess 2 of 6", page.inner_text("#messageBar"))
+        # Daily 6 letters: fresh round; win it.
+        page.click("#dailyModeBtn")
+        page.wait_for_timeout(450)
+        self.assertEqual(page.locator(".tile").count(), 36)
+        self.assertIn("Daily #", page.inner_text("#dailyModeBtn"))
+        self.assertIn("Daily stats · 6 letters", page.inner_text("#sideStats .card-title"))
+        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        page.keyboard.type("abduct", delay=5)
         page.keyboard.press("Enter")
-        page.wait_for_timeout(150)
-        self.assertIn("not enough letters", page.inner_text("#messageBar").lower())
-        for _ in range(2):
-            page.keyboard.press("Backspace")
-        self.type_guess(page, wrong[0])
-        self.type_guess(page, wrong[1])
-        # Use the sidebar's Reveal category button this time.
-        page.click("#sideHint [data-action='hint']")
-        page.wait_for_selector("#hintBanner:not(.hidden)", timeout=3000)
-        self.assertIn(entry["category"], page.inner_text("#hintBanner"))
-        self.assertNotIn(entry["description"], page.inner_text("#hintBanner"))
-        # Reload: active round and hint progress persist in localStorage.
+        page.wait_for_selector(".keyboard:not(.is-locked)", timeout=4000)
+        self.type_guess(page, a6)
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=5000)
+        page.wait_for_timeout(300)
+        self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
+        self.assertIn("6 letters", page.inner_text(".result-kicker").lower())
+        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
+        # Archive dialog: 25 past puzzles (newest first), switch length tab, play an older 6L puzzle.
+        page.click("#archiveModeBtn")
+        page.wait_for_selector("#archiveDialog[open]", timeout=3000)
+        page.wait_for_timeout(200)
+        rows = page.locator("#archiveBody .archive-row")
+        self.assertEqual(rows.count(), info["puzzleNo"] - 1)
+        self.assertIn(f"#{info['puzzleNo'] - 1}", rows.first.inner_text())
+        self.assertIn(f"Daily #{info['puzzleNo']}", page.inner_text("#archiveBody"))
+        page.click('[data-archive-length-tab="6"]')
+        page.wait_for_timeout(200)
+        self.assertEqual(" ".join(page.locator("#archiveBody .seg-btn.active").inner_text().split()), "6 letters")
+        page.click(f'#archiveBody .archive-row[data-archive-puzzle="{info["puzzleNo"] - 2}"]')
+        page.wait_for_timeout(600)
+        self.assertFalse(page.evaluate("document.querySelector('#archiveDialog').open"))
+        self.assertTrue(page.locator("#archiveModeBtn").evaluate("el => el.classList.contains('active')"))
+        banner = page.inner_text("#archiveBanner").lower()
+        self.assertIn("archive", banner)
+        self.assertIn(f"#{info['puzzleNo'] - 2}", banner)
+        self.assertIn("6 letters", banner)
+        self.assertEqual(page.locator(".tile").count(), 36)
+        self.type_guess(page, info["arch24_6"])
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=5000)
+        page.wait_for_timeout(300)
+        self.assertIn("archive #", page.inner_text(".result-kicker").lower())
+        self.assertEqual(page.locator("#playAgainBtn").inner_text().strip(), "Back to today")
+        # Archive win must not change daily 6-letter stats.
+        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
+        # Back to today -> today's 6L Daily result overlay again.
+        page.click("#playAgainBtn")
+        page.wait_for_timeout(500)
+        self.assertTrue(page.locator("#dailyModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.assertNotIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
+        # Reload: prefs + stats + records persist (view = daily 6L finished).
         page.reload(wait_until="networkidle")
         page.wait_for_selector("#app:not(.hidden)", timeout=8000)
-        page.wait_for_timeout(200)
-        self.assertIn("Guess 3 of 6", page.inner_text("#messageBar"))
-        self.assertEqual(page.locator(".tile[data-state='filled']").count(), 0)
-        filled = page.locator(".tile").filter(has_text=re.compile(r"[A-Z]")).count()
-        self.assertEqual(filled, 10)
-        self.assertIn(entry["category"], page.inner_text("#hintBanner"))
-        self.assertNotIn(entry["description"], page.inner_text("#hintBanner"))
-        self.assertIn("Final hint at guess 6", page.inner_text("#hintBtn"))
+        page.wait_for_timeout(350)
+        self.assertEqual(page.locator(".tile").count(), 36)
+        self.assertTrue(page.locator("#dailyModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.assertIn("Normal", page.inner_text("#difficultyBtn"))
+        self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
+        profile = page.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest'))")
+        self.assertEqual(profile["games"][f"daily:5:{info['puzzleNo']}"]["guesses"], ["adieu", a5])
+        self.assertEqual(profile["games"][f"daily:6:{info['puzzleNo']-2}"]["status"], "won")
+        self.assertEqual(profile["stats"]["5"]["wins"], 1)
+        self.assertEqual(profile["stats"]["6"]["wins"], 1)
+        # Free play round completed via Give up then Play again starts a new free round.
+        page.click("#playAgainBtn")  # -> Free play 6 letters
+        page.wait_for_timeout(450)
+        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
+        # Resumes the active Free play 6L round (which already used "abacus").
+        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        self.assertIn("Guess 2 of 6", page.inner_text("#messageBar"))
+        page.click("#giveUpBtn")
+        page.wait_for_selector("#confirmDialog[open]", timeout=2000)
+        self.assertIn("Archive and Free play", page.inner_text("#confirmText"))
+        page.click("#confirmGiveUpBtn")
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=3000)
+        page.wait_for_timeout(250)
+        self.assertEqual(page.locator("#playAgainBtn").inner_text().strip(), "Play again")
+        page.click("#playAgainBtn")
+        page.wait_for_timeout(500)
+        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class").split())
+        self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
         self.assertEqual(messages, [])
-        page.context.close()
 
-        # Mobile: no horizontal overflow, sidebar hidden, core controls fit.
-        mobile, mobile_messages = self.open_page(viewport={"width": 390, "height": 844})
-        info = mobile.evaluate(
-            """() => ({
-                scrollW: document.documentElement.scrollWidth,
-                scrollH: document.documentElement.scrollHeight,
-                sideDisplay: getComputedStyle(document.querySelector('.side-panel')).display,
-                kbBottom: Math.round(document.querySelector('#keyboard').getBoundingClientRect().bottom),
-                hintLabel: document.querySelector('#hintBtn').innerText.trim(),
-                tile: Math.round(document.querySelector('.tile').getBoundingClientRect().width)
-            })"""
-        )
-        self.assertEqual(info["scrollW"], 390)
-        self.assertEqual(info["scrollH"], 844)
-        self.assertEqual(info["sideDisplay"], "none")
-        self.assertLessEqual(info["kbBottom"], 844)
-        self.assertEqual(info["hintLabel"], "Hint at guess 3")
-        self.assertGreaterEqual(info["tile"], 44)
-        mobile.click("#helpBtn")
-        mobile.wait_for_selector("#helpDialog[open]", timeout=2000)
-        self.assertIn("guess 3", mobile.inner_text("#helpDialog").lower())
-        mobile.click("#helpDialog [data-close-dialog].btn")
-        mobile.wait_for_selector("#helpDialog[open]", state="detached", timeout=2000)
-        mobile.click("#statsBtn")
-        mobile.wait_for_selector("#statsDialog[open]", timeout=2000)
-        self.assertIn("this browser", mobile.inner_text("#statsModalBody").lower())
-        self.assertEqual(mobile_messages, [])
-        mobile.context.close()
+    def test_ui_group_results_dialog_and_studio_word_manager(self):
+        page, messages = self.open_page(viewport={"width": 1280, "height": 900}, url_path="/studio.html")
+        self.assertIn("Demo Lab", page.title())
+        self.assertEqual(page.locator("#labArchiveSize").inner_text(), "25 past puzzles")
+        self.assertEqual(page.locator("#wordTableBody tr").count(), 221)
+        # Validation errors: duplicate + spoiler.
+        page.fill("#newWord", "cross")
+        page.fill("#newCategory", "Combat Move")
+        page.fill("#newDescription", "A duplicate word description that should fail validation.")
+        page.click("#wordForm button[type=submit]")
+        page.wait_for_timeout(150)
+        self.assertIn("already in the word list", page.inner_text("#wordErrors"))
+        page.fill("#newWord", "Zarvox")
+        page.fill("#newCategory", "Creature / Flora")
+        self.assertEqual(page.input_value("#newLength"), "6 letters")
+        page.fill("#newDescription", "Zarvox is a test creature from the lab.")
+        page.click("#wordForm button[type=submit]")
+        page.wait_for_timeout(150)
+        self.assertIn("must not contain the answer word", page.inner_text("#wordErrors"))
+        # Valid custom word.
+        page.fill("#newDescription", "A test creature added from the Demo Lab word manager.")
+        page.click("#wordForm button[type=submit]")
+        page.wait_for_timeout(300)
+        self.assertIn("222 words", page.inner_text("#wordCounts"))
+        self.assertIn("1 custom", page.inner_text("#wordCounts"))
+        self.assertIn("zarvox", page.inner_text("#wordStatus").lower())
+        page.fill("#wordSearch", "zarvox")
+        page.wait_for_timeout(150)
+        row_text = page.locator("#wordTableBody tr").first.inner_text()
+        self.assertIn("zarvox", row_text)
+        self.assertIn("Custom", row_text)
+        page.select_option("#wordFilterLength", "6")
+        page.select_option("#wordFilterSource", "custom")
+        page.wait_for_timeout(150)
+        self.assertEqual(page.locator("#wordTableBody tr").count(), 1)
+        # Download exports.
+        with page.expect_download() as dl:
+            page.click("#exportJsBtn")
+        js = Path(dl.value.path()).read_text(encoding="utf-8")
+        self.assertEqual(dl.value.suggested_filename, "wordlists.js")
+        self.assertIn("export const WORDS =", js)
+        self.assertIn('"zarvox"', js)
+        with page.expect_download() as dl2:
+            page.click("#exportCsvBtn")
+        csv = Path(dl2.value.path()).read_text(encoding="utf-8-sig")
+        self.assertEqual(dl2.value.suggested_filename, "absolverdle-words.csv")
+        self.assertIn('"zarvox","6","Creature / Flora"', csv)
+        self.assertEqual(len(csv.splitlines()), 223)  # header + 222 words
+        # Same browser context: custom word is merged into the game and accepted even in Hard Mode.
+        game = page.context.new_page()
+        game_errors = []
+        game.on("pageerror", lambda err: game_errors.append(str(err)))
+        game.goto(self.base_url + "/index.html?demo=1", wait_until="networkidle")
+        game.wait_for_selector("#app:not(.hidden)", timeout=8000)
+        game.wait_for_timeout(250)
+        game.click("#difficultyBtn")
+        game.wait_for_timeout(150)
+        game.click('#lengthToggle button[data-length="6"]')
+        game.wait_for_timeout(450)
+        game.keyboard.type("zarvox", delay=8)
+        game.keyboard.press("Enter")
+        game.wait_for_timeout(1400)
+        self.assertIn("Hard Mode", " ".join(game.inner_text("#difficultyBtn").split()))
+        self.assertEqual(game.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 6)
+        self.assertEqual(game.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest')).games[Object.keys(JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest')).games).find(k => k.startsWith('daily:6:'))].guesses"), ["zarvox"])
+        # Group results dialog in the same game tab.
+        game.click("#groupBtn")
+        game.wait_for_selector("#groupDialog[open]", timeout=3000)
+        game.wait_for_timeout(900)
+        data_len = game.evaluate("document.querySelector('#groupCanvas').toDataURL('image/png').length")
+        self.assertGreater(data_len, 100000)
+        self.assertTrue(game.locator("#postGroupBtn").is_disabled())
+        with game.expect_download(timeout=8000) as gdl:
+            game.click("#downloadGroupBtn")
+        self.assertTrue(gdl.value.suggested_filename.startswith("absolverdle-group-"))
+        self.assertIn("downloaded", game.inner_text("#groupStatus").lower())
+        game.fill("#webhookInput", "https://discord.com/api/webhooks/123456789012345678/fake-token-for-test")
+        self.assertFalse(game.locator("#postGroupBtn").is_disabled())
+        game.fill("#webhookInput", "not a webhook")
+        self.assertTrue(game.locator("#postGroupBtn").is_disabled())
+        game.click("#groupDialog [data-close-dialog]")
+        game.wait_for_timeout(200)
+        game.close()
+        # Back in studio: delete custom word, verify removal, reset data.
+        page.select_option("#wordFilterSource", "all")
+        page.select_option("#wordFilterLength", "all")
+        page.fill("#wordSearch", "zarvox")
+        page.wait_for_timeout(150)
+        page.click('[data-delete-word="zarvox"]')
+        page.wait_for_timeout(300)
+        self.assertIn("221 words", page.inner_text("#wordCounts"))
+        page.fill("#wordSearch", "")
+        page.click("#resetProgressBtn")
+        page.wait_for_timeout(250)
+        self.assertEqual(page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('absolverdle.profile.')).length"), 0)
+        self.assertEqual(page.evaluate("localStorage.getItem('absolverdle.customwords.v1')"), "[]")
+        self.assertEqual(game_errors, [])
+        self.assertEqual(messages, [])
+
+    def test_responsive_layouts(self):
+        for width, height in ((1180, 760), (980, 680), (1024, 600), (800, 600), (390, 844), (360, 740)):
+            with self.subTest(size=f"{width}x{height}"):
+                page, messages = self.open_page(viewport={"width": width, "height": height})
+                def metrics():
+                    return page.evaluate(
+                        """() => {
+                          const kb = document.querySelector('#keyboard').getBoundingClientRect();
+                          return { iw: innerWidth, ih: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
+                            kbBottom: Math.round(kb.bottom), tiles: document.querySelectorAll('.tile').length,
+                            modeButtons: [...document.querySelectorAll('.mode-bar button')].map(b => b.textContent.trim()) };
+                        }"""
+                    )
+                m = metrics()
+                self.assertLessEqual(m["sw"], m["iw"], m)
+                self.assertLessEqual(m["sh"], m["ih"] + 1, m)
+                self.assertLessEqual(m["kbBottom"], m["ih"], m)
+                self.assertEqual(m["tiles"], 30)
+                for label in ("5", "6", "Daily", "Free", "Archive", "Normal"):
+                    self.assertTrue(any(label in text for text in m["modeButtons"]), (label, m["modeButtons"]))
+                # 6-letter mode fits too.
+                page.click('#lengthToggle button[data-length="6"]')
+                page.wait_for_timeout(400)
+                m6 = metrics()
+                self.assertEqual(m6["tiles"], 36)
+                self.assertLessEqual(m6["sw"], m6["iw"], m6)
+                self.assertLessEqual(m6["sh"], m6["ih"] + 1, m6)
+                # Archive view (uses compact tile/key sizes at short heights).
+                if height <= 700:
+                    page.click("#archiveModeBtn")
+                    page.wait_for_selector("#archiveDialog[open]", timeout=3000)
+                    page.wait_for_timeout(200)
+                    page.click(f'#archiveBody .archive-row[data-archive-puzzle="{self.answers(page)["puzzleNo"] - 1}"]')
+                    page.wait_for_timeout(500)
+                    ma = metrics()
+                    self.assertLessEqual(ma["sh"], ma["ih"], ma)
+                    self.assertLessEqual(ma["sw"], ma["iw"], ma)
+                self.assertEqual(messages, [])
+        # Studio at phone width must not overflow horizontally.
+        page, messages = self.open_page(viewport={"width": 390, "height": 844}, url_path="/studio.html")
+        self.assertEqual(page.locator("#labArchiveSize").inner_text(), "25 past puzzles")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.assertEqual(messages, [])
 
 
 if __name__ == "__main__":
