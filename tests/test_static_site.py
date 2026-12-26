@@ -95,9 +95,9 @@ class StaticSiteFilesTests(unittest.TestCase):
     def test_index_uses_relative_github_pages_safe_paths(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for needle in (
-            'href="./static/app.css?v=20261226-bot2"',
-            'src="./config.js?v=20261226-bot2"',
-            'type="module" src="./static/app.js?v=20261226-bot2"',
+            'href="./static/app.css?v=20261226-bot3"',
+            'src="./config.js?v=20261226-bot3"',
+            'type="module" src="./static/app.js?v=20261226-bot3"',
             'name="absolverdle-bot-api"',
             'href="./assets/icon.png"',
             'href="./studio.html"',
@@ -341,7 +341,7 @@ class StaticSiteFilesTests(unittest.TestCase):
 
         app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         for needle in (
-            'from "./bot-api.js"',
+            'from "./bot-api.js?',
             "resolveBotApiBase",
             "botConfigured",
             "shareCurrentResultToServer",

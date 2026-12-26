@@ -29,7 +29,6 @@ import {
 } from "./group-results.js";
 import {
   normalizeBotApiUrl,
-  resolveBotApiBase,
   normalizeInstallUrl,
   normalizeGuildId,
   normalizeDiscordToken,
@@ -41,7 +40,7 @@ import {
   describeShareError,
   guildShareSummary,
   BOT_UNCONFIGURED_MESSAGE,
-} from "./bot-api.js";
+} from "./bot-api.js?v=20261226-bot3";
 
 /* Absolverdle Discord Activity frontend - fully static, zero-server.
  * - Inside Discord: Embedded App SDK + OAuth2 PKCE; the authorization code is
@@ -186,6 +185,18 @@ function setLoadingText(text) {
 
 function siteUrl() {
   return `${window.location.origin}${window.location.pathname}`;
+}
+
+/* Inside Discord the Activity runs behind a sandboxed proxy (strict CSP), so
+ * direct requests to *.workers.dev are blocked. The bot API is reached through
+ * the same-origin "/bot" proxy mapping instead; outside Discord (demo/local)
+ * use the public Worker URL from config.js / the meta fallback. */
+function resolveBotApiBase({ configuredUrl, metaUrl, hostname, origin, proxyPrefix = "/bot" } = {}) {
+  if (/\.discordsays\.com$/i.test(String(hostname || ""))) {
+    const proxyOrigin = normalizeBotApiUrl(origin);
+    if (proxyOrigin) return `${proxyOrigin}${proxyPrefix}`;
+  }
+  return normalizeBotApiUrl(configuredUrl) || normalizeBotApiUrl(metaUrl);
 }
 
 function loadConfig() {
