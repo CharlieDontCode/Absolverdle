@@ -168,8 +168,25 @@ async function verifyUserToken(env, request) {
 }
 
 async function isGuildMember(env, userToken, guildId) {
-  const res = await discordFetch(env, `/users/@me/guilds/${guildId}`, { auth: "user", token: userToken });
-  return res.ok;
+  const target = String(guildId);
+  let after = null;
+  for (let page = 0; page < 10; page += 1) {
+    const query = `limit=200${after ? `&after=${encodeURIComponent(after)}` : ""}`;
+    const res = await discordFetch(env, `/users/@me/guilds?${query}`, { auth: "user", token: userToken });
+    if (!res.ok || !Array.isArray(res.data)) {
+      throw new HttpError(
+        502,
+        "Discord couldn't verify your server membership. Reopen Absolverdle and try again.",
+        "membership_check_failed"
+      );
+    }
+    if (res.data.some((g) => g && String(g.id) === target)) return true;
+    if (res.data.length < 200) return false;
+    const last = res.data[res.data.length - 1];
+    if (!last || !last.id || String(last.id) === String(after || "")) return false;
+    after = String(last.id);
+  }
+  return false;
 }
 
 /* ---------------------------------------------------------------- data access */

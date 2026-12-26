@@ -156,7 +156,7 @@ async function createDiscordMock() {
       const auth = String(req.headers.authorization || "");
       const channelMessages = /^\/api\/v10\/channels\/([^/]+)\/messages(?:\/([^/]+))?$/.exec(url.pathname);
       const userMe = /^\/api\/v10\/users\/@me$/.exec(url.pathname);
-      const guildMember = /^\/api\/v10\/users\/@me\/guilds\/([^/]+)$/.exec(url.pathname);
+      const guildList = /^\/api\/v10\/users\/@me\/guilds$/.exec(url.pathname);
       const channelInfo = /^\/api\/v10\/channels\/([^/]+)$/.exec(url.pathname);
 
       if (userMe) {
@@ -165,11 +165,20 @@ async function createDiscordMock() {
         if (!user) return send(401, { message: "401: Unauthorized", code: 0 });
         return send(200, user);
       }
-      if (guildMember) {
+      if (guildList) {
         const token = auth.replace(/^Bearer\s+/i, "");
         if (!state.users.has(token)) return send(401, { message: "401: Unauthorized", code: 0 });
-        if (state.memberships.get(`${token}:${guildMember[1]}`)) return send(200, { id: guildMember[1], name: "Guild" });
-        return send(404, { message: "Unknown Guild", code: 10004 });
+        // Real Discord API: GET /users/@me/guilds returns the user's guild list
+        // (supports limit/after pagination). There is no GET /users/@me/guilds/{id}.
+        const all = [...state.memberships.entries()]
+          .filter(([key, member]) => member && key.startsWith(`${token}:`))
+          .map(([key]) => ({ id: key.slice(token.length + 1), name: "Guild" }))
+          .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        const rawLimit = Number(url.searchParams.get("limit") || 200);
+        const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, Math.trunc(rawLimit))) : 200;
+        const after = url.searchParams.get("after") || "";
+        const start = after ? all.findIndex((g) => g.id > after) : 0;
+        return send(200, start < 0 ? [] : all.slice(start, start + limit));
       }
       if (channelInfo) {
         if (auth !== `Bot ${BOT_TOKEN}`) return send(401, { message: "401: Unauthorized", code: 0 });
