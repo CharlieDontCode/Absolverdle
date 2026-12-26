@@ -708,6 +708,22 @@ class BrowserTests(unittest.TestCase):
         # Guest demo still has Save image; primary action is View stats now that Free play is hidden.
         self.assertEqual([b.strip() for b in page.locator("#resultPanel .result-actions button").all_inner_texts()], ["View stats", "Copy result", "Save image"])
         self.assertEqual(page.locator("#closeResultBtn").count(), 1)
+        # On a short Discord-like Activity viewport the result card fits without any scrollbar.
+        page.set_viewport_size({"width": 1170, "height": 600})
+        page.wait_for_timeout(250)
+        fit = page.evaluate(
+            """() => { const o = document.querySelector('#resultPanel'); const c = document.querySelector('.result-card');
+              const or = o.getBoundingClientRect(); const cr = c.getBoundingClientRect();
+              return { overflowY: getComputedStyle(o).overflowY, scroll: o.scrollHeight, client: o.clientHeight,
+                cardTop: cr.top, cardBottom: cr.bottom, overlayTop: or.top, overlayBottom: or.bottom, pageScroll: document.documentElement.scrollHeight }; }"""
+        )
+        self.assertNotIn(fit["overflowY"], ("auto", "scroll"), fit)
+        self.assertLessEqual(fit["scroll"], fit["client"] + 1, fit)
+        self.assertGreaterEqual(fit["cardTop"], fit["overlayTop"] - 1, fit)
+        self.assertLessEqual(fit["cardBottom"], fit["overlayBottom"] + 1, fit)
+        self.assertLessEqual(fit["pageScroll"], 600, fit)
+        page.set_viewport_size({"width": 1180, "height": 760})
+        page.wait_for_timeout(250)
         # Stats live in their own tab.
         stats5 = self.stats_values(page)
         self.assertEqual(" ".join(stats5["title"].split()), "Daily stats · 5 letters")
