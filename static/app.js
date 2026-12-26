@@ -41,7 +41,7 @@ import {
   describeShareError,
   guildShareSummary,
   BOT_UNCONFIGURED_MESSAGE,
-} from "./bot-api.js?v=20261226-bot4";
+} from "./bot-api.js?v=20261226-bot5";
 
 /* Absolverdle Discord Activity frontend - fully static, zero-server.
  * - Inside Discord: Embedded App SDK + OAuth2 PKCE; the authorization code is
