@@ -157,7 +157,7 @@
             <button class="btn btn-ghost btn-block danger-text" type="button" id="resetProgressBtn">Reset player progress (keep custom words)</button>
             <button class="btn btn-ghost btn-block danger-text" type="button" id="resetEverythingBtn">Reset everything in this browser</button>
           </div>
-          <p class="lab-small">Player progress, custom words and the saved webhook URL are stored only in this browser's localStorage. Resetting custom words may change which word appears on a given Daily puzzle (answers are picked deterministically from the active list).</p>
+          <p class="lab-small">Player progress, custom words, the saved webhook URL and (inside Discord) the per-server sharing preference are stored in this browser's localStorage; shared server results are stored by the optional Absolverdle bot backend. Resetting custom words may change which word appears on a given Daily puzzle (answers are picked deterministically from the active list).</p>
         </section>
 
         <!-- Group results -->
@@ -167,9 +167,9 @@
           <ul class="lab-list">
             <li>Preview a Wordle-style <strong>custom result image</strong> with three player cards.</li>
             <li><strong>Download the PNG</strong> card.</li>
-            <li>Post a demo snapshot to a Discord channel through an incoming <strong>webhook</strong>, with a blue <strong>Play now!</strong> link button.</li>
+            <li>Inside a Discord server, share each finished Daily result to that server's own results channel with the Absolverdle bot (manual <strong>Share to this server</strong>, plus opt-in auto-share). On the demo site, post a demo snapshot through an incoming <strong>webhook</strong> with a blue <strong>Play now!</strong> link button.</li>
           </ul>
-          <p class="lab-small">A static site can't post as a verified APP bot or auto-update one shared group message. For the full Wordle-style setup (bot/backend, mentions, daily summary, image generation, verification), read the <a href="https://github.com/CharlieDontCode/Absolverdle/blob/main/docs/DISCORD_SETUP.md" target="_blank" rel="noopener">Discord setup guide</a>.</p>
+          <p class="lab-small">Per-server sharing uses the optional Absolverdle bot backend in <code>worker/</code> (Cloudflare Workers + D1). A server admin picks the results channel with <code>/absolverdle channel #results</code>; players choose to share each result or opt into auto-share. For setup (bot token, D1, deploy workflow, verification), read the <a href="https://github.com/CharlieDontCode/Absolverdle/blob/main/docs/DISCORD_SETUP.md" target="_blank" rel="noopener">Discord setup guide</a>.</p>
         </section>
 
         <!-- Help -->

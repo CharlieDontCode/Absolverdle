@@ -28,7 +28,7 @@ Repo: **https://github.com/CharlieDontCode/Absolverdle**
 | Custom result image | ✅ Canvas-generated PNG: single-player auto-share card (896×864) and 3-player demo card; **Save image**/download buttons appear on the standalone demo only (hidden in Discord, where downloads don't work) |
 | Automatic result sharing | ✅ With a webhook URL (`GROUP_WEBHOOK_URL` or saved locally), finishing today's Daily auto-posts the player mention + score + generated PNG + **Play now!** link button (once per Daily, toggle in Group results) |
 | “Play now!” button + group result post | ⚠️ Static webhook snapshot: posts a generated PNG + link button; toggle off with **Auto-share my Daily result** |
-| Verified `✔ APP` bot group message that auto-updates with mentions/streaks every day | ❌ Needs a backend/bot — see section 5 |
+| Per-server `✔ APP` bot group message | ✅ Serverless bot backend in `worker/` (Cloudflare Worker + D1) — `/absolverdle channel #results`, manual **Share to this server** + opt-in auto-share (default off), one shared message per server/puzzle/length with server-rendered PNG, mentions and server streak; see section 4.2 |
 
 ### Live demo site vs. Discord Activity
 
@@ -221,65 +221,109 @@ possible from a static site:
   `config.js` is readable by anyone — use a dedicated channel webhook; for a
   full Wordle-style group card see section 4.2.
 
-### 4.2 What to set up for the full Wordle-style system
+### 4.2 Per-server Absolverdle bot (included in `worker/`)
 
-You cannot do this from GitHub Pages alone because bot tokens and image
-rendering need a trusted server. A minimal free setup:
+This repo now includes the bot backend for **per-server results**. Each Discord
+server picks its own results channel; players in that server choose to share a
+Daily result (or opt into auto-share, which is **off by default**). Server A's
+results never appear in Server B, and every server owns its own channel,
+message, players and streak.
 
-1. **Bot / application-owned webhook**
-   - In the Developer Portal → **Bot** → reset/copy the bot token; store it only in
-     server secrets (never in `config.js` or the repo).
-   - Invite the app to your server with the `bot` + `applications.commands` scopes
-     and permissions **Send Messages, Embed Links, Attach Files, Read Message
-     History** (optionally **Mention Everyone** is NOT needed).
-   - Or create an **Application-Owned Webhook** (Channel → Integrations → Webhooks
-     → New Webhook → “Application”); use that webhook ID/token from the backend.
-     Messages from it show the app's name/avatar and verified `APP` tag.
-2. **A backend host (free tier options)**
-   - **Supabase** (you already use it on Absolver Match Draw): Postgres tables +
-     Edge Functions + `pg_cron` — a good fit for groups, results and the daily job.
-   - Or **Cloudflare Workers + D1 + Cron Triggers**, or Vercel/Netlify functions
-     with a hosted Postgres/KV.
-   - Keep `DISCORD_CLIENT_ID`/secret and bot token in server environment secrets.
-3. **Shared data model**
-   - `groups` (`id`, `guild_id`, `channel_id`, `message_id`, `length`, `created_by`).
-   - `results` (`group_id`, `discord_user_id`, `display_name`, `avatar_url`,
-     `puzzle_no`, `date`, `guesses` as compact score rows, `won`, `hint_level`).
-   - `group_streaks` or compute streaks from consecutive dates on the server.
-   - Link the Activity to a group with a deep link / launch parameter:
-     `https://discord.com/activities/<Application ID>?group=<group_id>`.
-4. **API endpoints**
-   - `POST /result` — called by the Activity after a round (include the Discord
-     access token or a backend-issued session); validate the result server-side.
-   - `GET /group/:id` — returns group board data.
-   - `POST /group` — first player starts a group; backend posts the initial embed
-     to the channel and stores `message_id`.
-5. **Daily job**
-   - Cron once a day (e.g. 00:05 UTC in Supabase `pg_cron` or Cloudflare Cron
-     Triggers): pick the puzzle, compute yesterday's winners/streaks, post the new
-     “Here are yesterday's results” message with mentions and the **Play now!**
-     button; edit it as players finish today's puzzle.
-6. **Server-side image renderer**
-   - Reuse the layout from `static/group-results.js` or render HTML/SVG→PNG with
-     Satori/resvg, `node-canvas`, or Pillow in a container; return a PNG via
-     `multipart/form-data` (`files[0]` + `attachments` in the message payload) or a
-     public signed URL for the embed image.
-   - The image should stay 2× resolution, 3 player cards (3/6, 5/6, X/6), dark
-     rounded cards, avatars + 6-row grids like the sample generator.
-7. **“Play now!” button / Entry Point**
-   - Easiest: **link button** with `url: https://discord.com/activities/<Application ID>`.
-   - Fully interactive: use an Entry Point command with an **Interactions Endpoint
-     URL** (HTTPS, Ed25519 request signature verification) returning an
-     `LAUNCH_ACTIVITY` callback; buttons with `custom_id` also hit that endpoint.
-   - Custom Links (Activities → Custom Links) can generate shareable
-     `https://discord.com/activities/<id>?link_id=...` links with your own embed
-     art; the SDK's `shareLink` command can create 30-day ephemeral links.
-8. **Verification** — complete section 3 so the app can scale and display the
-   verified badge.
+#### What it does
 
-If you want, this repo can be extended with a Supabase Edge Function + bot
-worker later — the static frontend is already structured so its result card data
-(`playerFromGame`, compact rows) can be posted to such a backend.
+- `/absolverdle channel #results` (**Manage Server** permission) saves that
+  server's results channel in D1. `/absolverdle status` shows the setup and
+  today's shared counts, `/absolverdle disable` stops sharing, and
+  `/absolverdle data-delete` removes the server's configuration/results and
+  tries to delete its posted messages. No privileged intents are needed.
+- Inside a configured server, a finished Daily result shows **Share to this
+  server**. **Group results** shows that server's status, an **Add Absolverdle
+  to your server** button, and **Auto-share my Daily result in this server**
+  (default off, saved on the backend). Archive and Free play rounds never share.
+- The Activity sends its in-memory Discord OAuth access token to the Worker only
+  for `/users/@me` and guild-membership verification. The Worker never stores
+  the token and never logs it.
+- The Worker validates today's Daily puzzle (5 or 6 letters) and scores the
+  guesses server-side against the same deterministic daily answer order as
+  `static/game.js` (regenerate `worker/src/word-data.js` with
+  `python tools/build_worker_data.py` if you edit the curated word list).
+- It stores each player's latest Daily result in D1, renders a server-side PNG
+  result card (single player 896×864, up to 3 players 2000×864; initial badges
+  instead of remote avatars), and posts or edits **one message per server +
+  puzzle + length** in that server's configured channel with the bot token.
+  Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
+- No bot token or client secret is in the static site. `DISCORD_BOT_TOKEN` and
+  `DISCORD_PUBLIC_KEY` live only as Worker/GitHub secrets. `config.js` holds only
+  the public Worker URL (`BOT_API_URL`) and optional install URL
+  (`BOT_INSTALL_URL`).
+
+#### Files
+
+- `worker/src/worker.js` — fetch API, Discord HTTP interactions with Ed25519
+  signature verification, `/health`, `/api/guild/status`, `/api/prefs`,
+  `/api/result`, and scheduled cleanup.
+- `worker/src/words.js`, `worker/src/word-data.js` — puzzle dates, daily order,
+  scoring, result validation and curated answers.
+- `worker/src/card.js` — dependency-free server-side PNG result-card renderer.
+- `worker/migrations/0001_init.sql` — D1 tables `guild_settings`, `results`,
+  `messages`, `user_prefs`.
+- `worker/test/worker.test.mjs` — Node test suite (card PNG, word parity with the
+  browser game, API/interaction flows using a local SQLite D1 adapter and a mock
+  Discord REST server). Run `cd worker && node --test test/` (or `npm test`).
+- `.github/workflows/deploy-worker.yml` and
+  `tools/register_discord_commands.py` — deploy, migrate and register commands.
+
+#### One-time setup
+
+1. **Developer Portal → Bot**: add/reset the bot token, then store it as GitHub
+   secret `DISCORD_BOT_TOKEN` (never paste it into `config.js`, the repo, or
+   chat). Copy **General Information → Public Key** into secret
+   `DISCORD_PUBLIC_KEY`.
+2. **Installation**: keep Guild Install enabled. The install link needs scopes
+   `bot` + `applications.commands` and permissions **Send Messages, Embed Links,
+   Attach Files** (no Administrator, no privileged intents). When
+   `BOT_INSTALL_URL` is blank the site derives this link from
+   `DISCORD_CLIENT_ID`; set `BOT_INSTALL_URL` only if you use a custom link.
+3. **Cloudflare**: create a D1 database (for example `absolverdle-bot`) and an
+   API token that can deploy Workers and edit D1. In GitHub → Settings → Secrets
+   and variables → Actions add:
+   - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`,
+     `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`; optional `DISCORD_GUILD_ID` for
+     instant command registration in your test server.
+   - Variable: `BOT_PUBLIC_URL`, e.g.
+     `https://absolverdle-bot.<your-subdomain>.workers.dev`.
+4. **Deploy**: run **Actions → Deploy Absolverdle bot → Run workflow** (or push
+   changes under `worker/**`). The workflow runs worker tests, applies D1
+   migrations, uploads the two Worker secrets, deploys with Wrangler, checks
+   `/health`, and registers the `/absolverdle` commands. Global commands can take
+   up to an hour to appear; setting `DISCORD_GUILD_ID` registers them instantly
+   in that server. Without the required secrets the workflow safely skips deploy.
+5. **Interactions Endpoint URL**: in the portal → **General Information**, set
+   `https://<your-worker-url>/interactions`. Discord sends a signed PING which
+   the Worker verifies and answers; slash commands and their replies come through
+   this endpoint (no gateway bot process needed).
+6. **Static config**: put the Worker URL in `config.js` (`BOT_API_URL`) and leave
+   `BOT_INSTALL_URL: ""` unless needed. Commit/push so GitHub Pages updates.
+7. **Use it**: add the bot to a server with the install link, run
+   `/absolverdle channel #absolverdle-results` as a server admin, launch the
+   Activity from that server, finish today's Daily, and press **Share to this
+   server**. Other players sharing the same puzzle update the same message/card.
+   Turning on **Auto-share my Daily result in this server** in Group results is
+   optional and off by default.
+
+#### Privacy and operations
+
+- D1 stores only what the bot needs: server ID, results channel ID/name and who
+  configured it; per-player display name, avatar URL, puzzle number/date/length,
+  score rows, won, guesses used, difficulty, hint level, gave-up flag and
+  timestamps; per-server auto-share preferences; and message IDs. The scheduled
+  job deletes results/messages/preferences older than 365 days.
+  `/absolverdle data-delete` clears a server's configuration and rows and
+  deletes tracked messages (best effort).
+- The legacy webhook flow below remains for the standalone demo/test site and as
+  a fallback when `BOT_API_URL` is blank. Inside Discord with `BOT_API_URL` set,
+  the per-server bot is used and `GROUP_WEBHOOK_URL` is ignored. Remove
+  `GROUP_WEBHOOK_URL` from `config.js` once the bot is live.
 
 ---
 
@@ -326,3 +370,11 @@ On the live demo site (`https://charliedontcode.github.io/Absolverdle/`):
 10. **Portal:** after setting `DISCORD_CLIENT_ID` and the `/` URL mapping, launch
     from a voice channel. If it fails, re-check the URL mapping path/case
     (`Absolverdle` with a capital A) and that the Pages deployment finished.
+
+### Bot sharing checklist (after deploying `worker/`)
+
+11. **Deploy:** the **Deploy Absolverdle bot** workflow succeeds, `GET <BOT_PUBLIC_URL>/health` returns `{"ok":true,"service":"absolverdle-bot",...}`, and `BOT_API_URL` in `config.js` matches that URL.
+12. **Slash commands:** in a test server run `/absolverdle channel #absolverdle-results`; pick a regular text/announcement channel, never a voice channel. `/absolverdle status` shows the channel; a non-admin gets a permission error; `/absolverdle disable` turns sharing off.
+13. **Per-server share:** launch Absolverdle from Server A, finish today's Daily, press **Share to this server**. Exactly one message with the bot's `APP` identity, rendered PNG, mention and **Play now!** button should appear in Server A's configured channel. A second player sharing the same puzzle updates/edits the same message in Server A. Server B's channel must stay untouched.
+14. **Own accord / opt-in:** **Share to this server** works without enabling auto-share. Auto-share is off by default; when enabled in Group results, finishing today's Daily shares automatically, and turning it off stops automatic sharing. Reloading does not create duplicate messages.
+15. **Unconfigured server / DM:** launching in a server with no configured channel hides the manual share button and explains that an admin must run `/absolverdle channel #results`; `/absolverdle data-delete` clears the server's data and its tracked messages.

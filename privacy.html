@@ -39,14 +39,14 @@
       <li><strong>Discord sign-in (optional).</strong> When you open Absolverdle inside Discord, Discord asks you to authorize the <code>identify</code>, <code>guilds</code> and <code>rpc.activities.write</code> scopes. We use your Discord user ID, username, display name, avatar image and (if available) the name of the voice channel you launched the Activity from to show your player chip and save your progress on this device. The <code>rpc.activities.write</code> scope lets the Activity show your Rich Presence (for example “Guessing an Absolver word” and the current puzzle mode/word length) on your Discord profile while you play. Absolverdle exchanges the authorization code directly with Discord using PKCE; no client secret or Absolverdle account is involved.</li>
       <li><strong>Gameplay data.</strong> Your guesses, puzzle progress and statistics are stored locally in your browser (<code>localStorage</code>), keyed to your guest session or Discord user ID. They are not uploaded to an Absolverdle server.</li>
       <li><strong>Guest / demo mode.</strong> In a normal browser tab, or if Discord sign-in is unavailable, Absolverdle creates a random guest session stored in your browser. No Discord account information is used in demo mode.</li>
-      <li><strong>Result sharing (optional).</strong> If you configure or use a Discord channel webhook, Absolverdle can post your finished Daily result — your display name, score, result grid and generated result image — to that Discord channel. Auto-share is on by default when a webhook is available and can be switched off in the Group results dialog. When auto-share posts, the player's Discord user ID is included only to mention that player. The message and image are sent to Discord and are visible to members of that channel; Discord processes that information under its own Privacy Policy.</li>
+      <li><strong>Result sharing (optional).</strong> You choose whether to share a Daily result. Inside a Discord server where an admin has set up Absolverdle's results channel, pressing <strong>Share to this server</strong> posts your display name, score, result grid and generated result image to that server's channel only. You can also opt into <strong>Auto-share my Daily result</strong> for that server (off by default) in the Group results dialog. Demo/test webhook sharing uses a webhook URL you supply and runs only when you enable it. Shared messages and images are visible to members of that channel; Discord processes that information under its own Privacy Policy.</li>
       <li><strong>Hosting logs.</strong> The site is served by GitHub Pages. GitHub may process standard technical information such as IP address and browser request headers to deliver the site, as described in GitHub's privacy statement.</li>
     </ul>
 
     <h2>What Absolverdle does not do</h2>
     <ul>
       <li>We do not sell, rent or share your personal information for advertising.</li>
-      <li>We do not store your Discord access token in <code>localStorage</code> or send it to an Absolverdle server; it stays in page memory during the Activity session.</li>
+      <li>We do not store your Discord access token in <code>localStorage</code>. It stays in page memory and, only when you check or share server results or change that server's auto-share preference, is sent to the Absolverdle bot backend over HTTPS to confirm your Discord identity and server membership. The backend does not store the token.</li>
       <li>We do not collect your email address, password, contacts, messages or precise location.</li>
       <li>We do not use advertising cookies or third-party analytics trackers.</li>
     </ul>
@@ -55,12 +55,13 @@
     <ul>
       <li><strong>In your browser:</strong> game progress, preferences, statistics, custom words, a webhook URL you paste, the auto-share preference and a record of already-shared results are saved in <code>localStorage</code> for this site. Clearing site data in your browser removes them.</li>
       <li><strong>Discord:</strong> sign-in happens through Discord, and any message you post through Discord (including an Activity launch or group result message) is stored by Discord.</li>
+      <li><strong>Absolverdle bot backend (optional server sharing):</strong> if you use per-server sharing, the bot backend (hosted on Cloudflare Workers with a Cloudflare D1 database) stores your Discord user ID, display name, avatar URL, today's puzzle number and word length, guess score rows, whether you won, guesses used, difficulty, hint level, timestamps and your per-server auto-share preference. Server admins' settings store the Discord server ID, results channel ID/name and who configured it. Results are used only to build and edit that server's group result message and are kept for up to 365 days.</li>
     </ul>
 
     <h2>Your choices and deletion</h2>
     <ul>
       <li>Clear your browser's site data for this page to delete local Absolverdle progress and statistics.</li>
-      <li>Turn off <strong>Auto-share my Daily result</strong> in the Group results dialog (or avoid using result sharing) if you do not want your display name, score, result grid or result image posted in a Discord channel. Results already posted can be deleted by channel moderators in Discord.</li>
+      <li>Server sharing is opt-in per result. Turn off <strong>Auto-share my Daily result</strong> in the Group results dialog or simply do not press <strong>Share to this server</strong> if you do not want your display name, score, result grid or result image posted in a Discord channel. A server admin can run <code>/absolverdle disable</code> or <code>/absolverdle data-delete</code> to stop sharing and delete that server's stored results and message links. Results already posted can also be deleted by channel moderators in Discord.</li>
       <li>You can revoke Absolverdle's access at any time in your Discord account's Authorized Apps settings.</li>
     </ul>
 

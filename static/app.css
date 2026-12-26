@@ -3438,6 +3438,94 @@ select.select-input option {
   }
 }
 
+/* Per-server bot sharing panel (Group results dialog). */
+.server-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid rgba(106, 170, 100, 0.28);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(106, 170, 100, 0.12), rgba(20, 31, 25, 0.72));
+}
+
+.server-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.server-panel-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.server-kicker {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: #9ad7a0;
+}
+
+.server-panel h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #f4f1e8;
+}
+
+.server-panel p {
+  margin: 0;
+  color: #a9baae;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.server-install-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.server-install-btn.hidden,
+.server-toggle.hidden,
+.webhook-tools.hidden {
+  display: none;
+}
+
+.server-panel .toggle-row.server-toggle {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(8, 15, 11, 0.42);
+}
+
+.server-toggle input {
+  accent-color: #6aaa64;
+}
+
+.server-panel .group-status {
+  margin: 0;
+  min-height: 0;
+}
+
+.webhook-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.webhook-tools .field-label {
+  margin-top: 2px;
+}
+
 /* Mobile / narrow screens: move the top bar to a fixed bottom navigation bar so
    phone notches and Dynamic Islands never cover it, and keep the bar clear of
    the home indicator with env(safe-area-inset-bottom). Desktop stays on top. */

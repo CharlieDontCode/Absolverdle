@@ -1,6 +1,6 @@
 # Absolverdle
 
-A Wordle-style **Absolver word game built as a Discord Activity**, running as a **100% static, zero-server website** on GitHub Pages. It has a full visual interface (6-row tile board, on-screen keyboard, hints, stats, Archive, Free play, result cards and group results) — no text commands, no bot token, no client secret.
+A Wordle-style **Absolver word game built as a Discord Activity**, with a **100% static frontend on GitHub Pages** and an optional serverless Discord bot backend in [`worker/`](worker/) for per-server result sharing. The game itself has a full visual interface (6-row tile board, on-screen keyboard, hints, stats, Archive, Free play, result cards and group results) and needs no server ? no text commands, no bot token and no client secret in the static site.
 
 - **Play / test demo site:** https://charliedontcode.github.io/Absolverdle/
 - **Demo Lab (add words & test tools):** https://charliedontcode.github.io/Absolverdle/studio.html
@@ -24,14 +24,14 @@ A Wordle-style **Absolver word game built as a Discord Activity**, running as a 
 | **Guess-based hints** | Free and optional: at **guess 3** you can reveal the **category only**; at the **final guess (6)** you can reveal the **category + full description**. |
 | **Stats tab** | Daily Played, Win %, current streak, max streak and guess distribution per length live in a separate **Stats** tab (top bar), with a 5/6-letter switch, hint schedule and quick guide. No sidebar crowds the game board on desktop or mobile. |
 | **Result cards** | Win/loss popup with category + description, **View stats**, **Copy result** emoji grid, and a close **×** button so players can hide the popup and inspect their guessed rows, then reopen it with **View result**. **Save image** (PNG download) is offered on the standalone/demo site only — downloads don’t work inside the Discord Activity iframe, so that button is hidden in Discord. Primary button: View stats (Daily) / Back to today (Archive) / Play again (unlocked Free play). |
-| **Automatic result sharing** | When a webhook URL is configured (`GROUP_WEBHOOK_URL` in `config.js`, or pasted in Group results and saved in the browser), finishing today’s Daily automatically posts the player’s result with a generated single-player image + **Play now!** button, mentioning the Discord player. Anti-duplicate tracking ensures each Daily (per length) shares once; the **Auto-share my Daily result** switch in Group results turns it off. Archive/Free play are not auto-shared. |
-| **Group results dialog (static demo)** | Wordle-style custom result image with three player cards (you + sample players), PNG download (demo site only), and posting a demo snapshot to a Discord channel via webhook with a blue **Play now!** link button. |
+| **Per-server result sharing (bot)** | With the optional bot backend (`BOT_API_URL` in `config.js`), Discord players can press **Share to this server** on a finished Daily result, or opt into **Auto-share my Daily result** (off by default, saved per server). Each server has its own admin-configured results channel; the bot renders a 3-player group card, posts/edits one message per server/puzzle/length with mentions + **Play now!**, and keeps a per-server streak. Nothing is shared across servers, and Archive/Free play are never shared. |
+| **Webhook demo / test fallback** | Guest/demo sessions (or Discord servers without the bot) can still use **Group results** with a saved webhook URL: generated single-player image + **Play now!** button, plus the 3-player preview canvas and PNG download on the demo site. Webhook auto-share is tracked in `localStorage` (`absolverdle.autoshare.*`). |
 | **Demo Lab / word manager** | `studio.html`: add custom 5/6-letter words with category and description (validated: length, letters, duplicates, no answer in description), test them immediately in the game, search/filter the full list, delete/reset, peek at today's answers, and export a drop-in `wordlists.js` or CSV. |
 | **Discord Activity** | Embedded App SDK + OAuth2 Authorization Code with **PKCE** (S256), exchanged directly with Discord. Set `DISCORD_CLIENT_ID` in `config.js`; no client secret is ever shipped. |
 
-The earlier bot/slash-command interface is gone. Everything runs in the browser, so hosting is free on GitHub Pages.
+The game runs entirely in the browser, so the static site is free to host on GitHub Pages. The optional `worker/` backend (Cloudflare Worker + D1) handles Discord slash commands and per-server result sharing; without `BOT_API_URL` the site still works as a standalone game with the demo webhook fallback.
 
-> **Auto-share honesty:** automatic sharing posts one generated-image snapshot per player/result through a Discord incoming webhook (that is the only zero-server way). A channel webhook URL placed in `config.js` is public — use a dedicated channel webhook, and remember a static site cannot post as a verified `✔ APP` bot or merge all players into one shared, auto-updating group card. The full Wordle-style setup — bot/backend, shared storage, daily cron, server image rendering, Play now! entry point and Discord verification — is documented step by step in [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md).
+> **Sharing architecture:** per-server sharing uses the Absolverdle Discord bot (Cloudflare Worker + D1 in `worker/`). The bot token and Discord public key live only in Worker secrets / GitHub Actions secrets ? never in `config.js` or the static site. Each Discord server admin runs `/absolverdle channel #results` to pick that server's own results channel; players choose **Share to this server** per result or turn on the opt-in auto-share toggle in Group results (default off). Auto-share via incoming webhook remains available only as a demo/test fallback (`GROUP_WEBHOOK_URL` is public ? use a dedicated channel webhook). Full setup and deployment steps are in [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md).
 
 | Gameplay with hints | Result card | Group results preview |
 | --- | --- | --- |
@@ -102,22 +102,23 @@ Full steps, portal copy, verification/Discovery details and the group-bot backen
 3. Put the numeric Application ID in `config.js` as `DISCORD_CLIENT_ID` and push.
 4. Enable **Activities** and supported platforms; set **URL Mapping** `/` → `charliedontcode.github.io/Absolverdle/` (no `https://`; capital A in `Absolverdle` matters). Keep the default **Launch** Entry Point.
 5. **Rich Presence:** live presence is set automatically inside Discord with `setActivity()` (`details: "Guessing an Absolver word"`, dynamic state like `Daily #26 · 5 letters` or `Archive #24 · 6 letters`; scope `rpc.activities.write`). To make the portal's Rich Presence **Visualizer** preview match, set Activity type `Playing`, Details `Guessing an Absolver word`, and State (optional) e.g. `Daily & free puzzles`.
-6. **Automatic result sharing (optional):** create a webhook in a private Discord channel (Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL) and put it in `config.js` as `GROUP_WEBHOOK_URL: "https://discord.com/api/webhooks/..."` so every signed-in Discord player auto-posts their Daily result image + mention + Play now! button. **The URL is public in `config.js`** — use a dedicated channel webhook and rotate it if abused. For local/guest testing, paste the URL into **Group results** (saved only in that browser). Turn auto-share off per browser with the **Auto-share my Daily result** checkbox.
+6. **Per-server bot sharing (optional, recommended):** deploy the Cloudflare Worker + D1 backend in `worker/` and put its URL in `config.js` as `BOT_API_URL` (see [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md) section 4.2). Add the bot to a server via the install link (`BOT_INSTALL_URL` or the link generated from `DISCORD_CLIENT_ID`), then a server admin runs `/absolverdle channel #results`. Players press **Share to this server** on a result or enable auto-share in **Group results**. If you prefer the zero-server demo fallback, create a webhook in a private channel and set `GROUP_WEBHOOK_URL` (public ? dedicated channel only) or paste it in Group results for local testing.
 7. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
 8. For **verification / `✔ APP` badge**: complete the portal's **App Verification** checklist (team owner identity check via Stripe, privacy/ToS URLs, support server, description, art), then use **Discovery → Discovery Status** to enable Discovery. Legal pages: `privacy.html` and `terms.html` (live at `https://charliedontcode.github.io/Absolverdle/privacy.html` and `/terms.html`).
 9. The three scopes requested inside the Activity are `identify`, `guilds` and `rpc.activities.write` (documented on the privacy page; OAuth consent shows the updated prompt).
 
 ### Automatic result sharing
 
-- Finishing **today's Daily** (5- or 6-letter) while auto-share is on and a webhook URL is available triggers `maybeAutoShareCurrentResult()`: it renders a narrow single-player card (`448×432` logical → `896×864` PNG), posts it through the webhook with the player mention (inside Discord), score line, generated image attachment and **Play now!** link button, and shows “Result shared to Discord automatically ✓” on the result card.
-- Each Daily record is tracked in `localStorage` (`absolverdle.autoshare.posted.v1`) so reloading or revisiting the finished puzzle never double-posts. The preference lives in `absolverdle.autoshare.enabled.v1`.
-- Signed-in Discord players use a locally saved webhook first, otherwise `GROUP_WEBHOOK_URL` from `config.js`. Guest/demo sessions only auto-share when a webhook was explicitly saved in that browser via Group results — so anonymous visitors on the public demo site cannot spam a channel configured only in `config.js`.
-- Archive and Free play rounds are never auto-shared. Sharing posts one message per player result (snapshot), not a combined multi-player board.
+Inside Discord, Absolverdle can share finished Daily results through its own per-server bot instead of a webhook:
+
+- **Per-server bot sharing (recommended):** an admin adds the Absolverdle bot and runs `/absolverdle channel #results`. On a finished Daily result, the player presses **Share to this server** (or turns on **Auto-share my Daily result** in **Group results**, off by default). The Activity sends the result + in-memory Discord token to the bot API; the Worker verifies the player and server membership, validates the guesses server-side, renders a 3-player Wordle-style PNG group card and posts/edits **one shared message per server, puzzle and length** in that server's configured channel (mentions, scores, per-server streak and a blue **Play now!** button). Results never mix between servers. Each Daily (per length) shares once per browser (`absolverdle.bot.share.posted.v1`); the bot token stays only in the Worker. Requires `BOT_API_URL` in `config.js` — see [docs/DISCORD_SETUP.md](docs/DISCORD_SETUP.md) section 4.2.
+- **Webhook demo/test fallback:** for the standalone demo site, a webhook URL pasted in **Group results** (saved only in that browser) or `GROUP_WEBHOOK_URL` in `config.js` still auto-posts a single-player snapshot with the generated image, mention inside Discord and **Play now!** button. It posts one snapshot per result (`absolverdle.autoshare.posted.v1` / `absolverdle.autoshare.enabled.v1`) and is not a shared server group message.
+- Archive/Free play rounds are never auto-shared. Guests on the public demo site only auto-share through a webhook they explicitly saved; signed-in Discord players use the per-server bot when `BOT_API_URL` is configured.
 
 ### Group results / Play now! / custom image
 
-- **Implemented statically:** `static/group-results.js` — Canvas PNG generator (2× resolution; 1000×432 logical → 2000×864 for a 3-player card, 448×432 → 896×864 for the single-player auto-share card), download, Discord-style preview modal, and incoming-webhook posting with generated image + link button **Play now!** (`https://discord.com/activities/<DISCORD_CLIENT_ID>`).
-- **Needs a backend/bot:** application-owned sender with `✔ APP`, live “N others are playing”, group streaks combined across players, one shared auto-updating message, scheduled daily summary, server-rendered images, interactive buttons. See section 4 of `docs/DISCORD_SETUP.md` for the data model, endpoints, free hosting options (e.g. Supabase Edge Functions + `pg_cron`, Cloudflare Workers + D1 + Cron) and checklist.
+- **Client-side:** `static/group-results.js` renders the Canvas PNG preview (2× resolution; 1000×432 logical → 2000×864 for the 3-player card, 448×432 → 896×864 for a single-player card), PNG download (demo site only), and the webhook-fallback poster with **Play now!** (`https://discord.com/activities/<DISCORD_CLIENT_ID>`).
+- **Bot backend (implemented in `worker/`):** a Cloudflare Worker + D1 database with per-server settings, results, messages and opt-in preferences. `GET /api/guild/status`, `POST /api/prefs`, `POST /api/result` (validates Discord identity + guild membership and the result, renders the PNG with a dependency-free rasterizer, edits one message per server/puzzle/length), `POST /interactions` (Ed25519-verified `/absolverdle channel | disable | status | data-delete`), `GET /health`, and a daily Cron cleanup. The **Group results** dialog shows this server's status, an **Add Absolverdle to your server** install link and the per-server auto-share toggle (off by default). Deploy with `.github/workflows/deploy-worker.yml`; full steps are in [docs/DISCORD_SETUP.md](docs/DISCORD_SETUP.md) section 4.2.
 
 ### Background texture
 
@@ -139,7 +140,8 @@ Absolverdle/
 ├─ index.html                 Activity page (board, keyboard, modes, dialogs)
 ├─ studio.html                Demo Lab: word manager + test tools
 ├─ privacy.html, terms.html   Legal pages for Discord verification
-├─ config.js                  Public config: DISCORD_CLIENT_ID, DAILY_START_DATE, GROUP_WEBHOOK_URL
+├─ config.js                  Public config: DISCORD_CLIENT_ID, DAILY_START_DATE,
+│                             GROUP_WEBHOOK_URL, BOT_API_URL, BOT_INSTALL_URL
 ├─ static/
 │  ├─ app.css                 Theme (deep green + faint triangle overlay), responsive layout
 │  ├─ app.js                  Activity UI, PKCE Discord sign-in, Daily/Archive/Free, hints, group dialog
@@ -173,7 +175,7 @@ Absolverdle/
 - The UI only exposes **Daily** and **Archive** by default. Free play is hidden for retention; typing `kkkkk` + Enter while playing unlocks it (persisted in `absolverdle.freeplay.unlocked.v1`) without touching the current round, and the Free play button then appears in the mode bar.
 - Daily answers are deterministic: each length's curated word list is shuffled once with a fixed seed; puzzle #N uses index `(N-1) % count`. Every UTC day increments N; earlier puzzles are the Archive.
 - Only **today's Daily** updates stats/streaks (per length). A streak continues only when yesterday's Daily for that length was also won; missing or losing a day resets it. Archive and Free play never affect daily stats.
-- Inside Discord, `app.js` uses the vendored Embedded App SDK (`ready → authorize with PKCE → token exchange → authenticate`), gets the user's name/avatar, sets Rich Presence and scopes profiles as `discord:<id>`. Outside Discord (or `?demo=1`) it uses the `guest` profile. Profiles and custom words live in the browser only.
+- Inside Discord, `app.js` uses the vendored Embedded App SDK (`ready → authorize with PKCE → token exchange → authenticate`), gets the user's name/avatar, sets Rich Presence and scopes profiles as `discord:<id>`. Outside Discord (or `?demo=1`) it uses the `guest` profile. Profiles and custom words live in the browser only. For optional per-server bot sharing, the Discord access token stays in page memory and is sent only to the configured bot backend to verify identity and server membership; the bot token never leaves the Worker.
 
 ---
 
@@ -191,9 +193,20 @@ python -m unittest discover -s tests -v
   - Easter egg: `kkkkk` + Enter opens hidden Free play without consuming a Daily guess, Give up/Play again in Free play works, stats stay untouched, unlock persists after reload;
   - Demo Lab: word validation (duplicate/spoiler), add custom word, custom word accepted in the game in Hard Mode, search/filter, downloads (updated `wordlists.js`, CSV), delete/reset;
   - Group results dialog: canvas renders, PNG download, webhook input enables posting, auto-share toggle present;
-  - Responsive layout at 1180×760, 1170×600, 980×680, 800×600, 768×1024, 390×844, 360×740, 320×568 (Play, 6-letter, Archive, Stats tab, background on `<html>`, top-bar tabs not overlapping) and Studio at 390 px.
+  - Responsive layout at 1180×760, 1170×600, 980×680, 800×600, 768×1024, 390×844, 360×740, 320×568 (Play, 6-letter, Archive, Stats tab, background on `<html>`, bar/tabs not overlapping (top bar on desktop; bottom-docked bar with safe-area inset on phones ≤900 px)) and Studio at 390 px.
 
 Playwright is optional for running the static-only checks but required for all tests (`pip install -r requirements-dev.txt`; Chrome/Edge must be installed).
+
+---
+
+### Bot backend tests
+
+```bash
+cd worker
+node --test test/          # or: npm test
+```
+
+The worker suite uses Node 22's built-in test runner + `node:sqlite` to exercise the D1 schema in memory and a local mock Discord REST API. It covers the server PNG card, daily-answer parity with `static/game.js`, result validation, per-guild status/preferences/sharing/editing/mentions, permission-error replies, slash-command Ed25519 signatures (`/absolverdle channel`, `disable`, `status`, `data-delete`), fallback payloads and scheduled cleanup. `tests/test_static_site.py` additionally covers `static/bot-api.js` helpers and the Group results server panel.
 
 ---
 
@@ -204,3 +217,5 @@ Playwright is optional for running the static-only checks but required for all t
 - Baloo 2 font: SIL Open Font License — `assets/fonts/OFL.txt`.
 - Guess dictionaries: Wordle allowed guesses list from `tabatkins/wordle-list`; 6-letter English words from `dwyl/english-words` (see `wordlists/dictionaries/README.md`).
 - BOLV icon and portal art generated for this project (`tools/make_icon.py`, `tools/make_discord_art.py`).
+- `@noble/ed25519` 2.3.0 (MIT) for Discord interaction signature verification — license at `worker/vendor/noble-ed25519.LICENSE`.
+- Cloudflare Workers, D1 and Cron Triggers for the optional bot backend.

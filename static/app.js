@@ -27,6 +27,20 @@ import {
   webhookUrlFromConfigOrStorage,
   WEBHOOK_STORAGE_KEY,
 } from "./group-results.js";
+import {
+  normalizeBotApiUrl,
+  normalizeInstallUrl,
+  normalizeGuildId,
+  normalizeDiscordToken,
+  resultShareKey,
+  buildResultRequest,
+  getGuildStatus,
+  setServerAutoShare,
+  shareResultToServer,
+  describeShareError,
+  guildShareSummary,
+  BOT_UNCONFIGURED_MESSAGE,
+} from "./bot-api.js";
 
 /* Absolverdle Discord Activity frontend - fully static, zero-server.
  * - Inside Discord: Embedded App SDK + OAuth2 PKCE; the authorization code is
@@ -42,6 +56,7 @@ const REVEAL_STAGGER_MS = 130;
 const REVEAL_TILE_MS = 380;
 const AUTO_SHARE_ENABLED_KEY = "absolverdle.autoshare.enabled.v1";
 const AUTO_SHARE_POSTED_KEY = "absolverdle.autoshare.posted.v1";
+const BOT_SHARE_POSTED_KEY = "absolverdle.bot.share.posted.v1";
 const FREE_PLAY_UNLOCKED_KEY = "absolverdle.freeplay.unlocked.v1";
 
 const ICONS = {
@@ -56,6 +71,7 @@ const ICONS = {
   backspace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z"/><path d="m12 9.5 5 5M17 9.5l-5 5"/></svg>',
   sparkle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></svg>',
 };
 
 const KEY_ROWS = [
@@ -100,6 +116,16 @@ const state = {
   autoSharing: false,
   autoShareKey: null,
   autoShareFailedKey: null,
+  // Per-server bot sharing (Cloudflare Worker; see docs/DISCORD_SETUP.md).
+  discordToken: null, // kept in memory only and sent to the bot API for verification
+  guildId: null, // the Discord server the Activity was launched from
+  channelId: null,
+  guildStatus: null, // { configured, channel_name, auto_share, ... } from the bot API
+  guildStatusLoading: false,
+  guildStatusError: null,
+  botSharing: false,
+  botShareKey: null,
+  botAutoFailedKey: null,
   freePlayUnlocked: false, // hidden mode; unlocked by the KKKKK easter egg
   resultDismissed: false, // true after closing the result popup so guesses can be reviewed
   activeTab: "play", // "play" | "stats"
@@ -170,6 +196,8 @@ function loadConfig() {
   }
   const dailyStart = normalizeDateKey(String(raw.DAILY_START_DATE || "").trim()) || DEFAULT_DAILY_START_DATE;
   const webhook = String(raw.GROUP_WEBHOOK_URL || "").trim();
+  const botApiUrl = normalizeBotApiUrl(raw.BOT_API_URL);
+  const botInstallUrl = normalizeInstallUrl(raw.BOT_INSTALL_URL, clientId);
   return {
     client_id: clientId,
     guest_enabled: true,
@@ -181,6 +209,8 @@ function loadConfig() {
     playable_words_6: Array.isArray(WORDS["6"]) ? WORDS["6"].length : 0,
     daily_start_date: dailyStart,
     group_webhook_url: parseWebhookUrl(webhook) ? webhook : "",
+    bot_api_url: botApiUrl,
+    bot_install_url: botInstallUrl,
   };
 }
 
@@ -303,6 +333,14 @@ async function connectDiscord() {
   state.mode = "discord";
   state.user = { id: `discord:${du.id}`, display_name: displayName, avatar_url: avatarUrl, mode: "discord" };
   state.channelName = null;
+  // The OAuth access token stays in page memory only. It is sent as a Bearer
+  // token to the Absolverdle bot backend so the backend can verify the Discord
+  // user and their membership in the server the Activity was launched from.
+  state.discordToken = normalizeDiscordToken(tokenData.access_token);
+  state.guildId = normalizeGuildId(sdk.guildId);
+  state.channelId = sdk.channelId || null;
+  state.guildStatus = null;
+  state.guildStatusError = null;
 
   if (sdk.channelId && sdk.guildId) {
     try {
@@ -322,6 +360,11 @@ function connectGuest() {
   state.mode = "guest";
   state.user = { id: "guest", display_name: "Guest", avatar_url: null, mode: "guest" };
   state.channelName = null;
+  state.discordToken = null;
+  state.guildId = null;
+  state.channelId = null;
+  state.guildStatus = null;
+  state.guildStatusError = null;
 }
 
 /** Load a view: Daily/Archive show the current record (even if finished); Free play
@@ -412,6 +455,9 @@ async function boot() {
     state.feedback = { text: state.fallbackNotice, tone: "hint" };
     renderMessage();
   }
+  // Inside a Discord server, look up that server's own results channel and
+  // auto-share preference from the bot backend (if it has been configured).
+  if (botConfigured()) refreshGuildStatus();
   // Refresh the Daily puzzle automatically if the page stays open past UTC midnight.
   window.setInterval(() => {
     if (!state.booted || !state.store || document.querySelector("dialog[open]")) return;
@@ -834,6 +880,13 @@ function renderResult() {
   const saveImageButton = canSaveImage
     ? `<button class="btn btn-secondary" type="button" id="saveImageBtn">${ICONS.image}<span>Save image</span></button>`
     : "";
+  // Inside a Discord server with the Absolverdle bot backend configured, players
+  // can choose to share today's Daily result to that server's own results channel.
+  const serverShareKey = botConfigured() && isTodayDaily(game) ? botShareKeyFor(game) : "";
+  const serverAlreadyShared = Boolean(serverShareKey && botSharePosted()[serverShareKey]);
+  const shareServerButton = serverShareKey
+    ? `<button class="btn btn-secondary" type="button" id="shareServerBtn"${serverAlreadyShared || state.botSharing ? " disabled" : ""}>${serverAlreadyShared ? ICONS.check : ICONS.share}<span>${serverAlreadyShared ? "Shared to this server" : state.botSharing ? "Sharing…" : "Share to this server"}</span></button>`
+    : "";
 
   panel.innerHTML = `
     <div class="result-card" data-result="${won ? "won" : "lost"}">
@@ -848,6 +901,7 @@ function renderResult() {
       <p id="resultShareNote" class="result-share-note${shareNote ? "" : " hidden"}" data-tone="${esc((shareNote && shareNote.tone) || "info")}" aria-live="polite">${shareNote ? esc(shareNote.text) : ""}</p>
       <div class="result-actions">
         <button class="btn btn-primary" type="button" id="playAgainBtn">${ICONS.refresh}<span>${esc(primary.label)}</span></button>
+        ${shareServerButton}
         <button class="btn btn-secondary" type="button" id="copyBtn">${ICONS.copy}<span>Copy result</span></button>
         ${saveImageButton}
       </div>
@@ -855,10 +909,12 @@ function renderResult() {
   panel.classList.remove("hidden");
 
   const againBtn = panel.querySelector("#playAgainBtn");
+  const shareBtn = panel.querySelector("#shareServerBtn");
   const copyBtn = panel.querySelector("#copyBtn");
   const imageBtn = panel.querySelector("#saveImageBtn");
   const closeBtn = panel.querySelector("#closeResultBtn");
   if (againBtn) againBtn.addEventListener("click", playAgain);
+  if (shareBtn) shareBtn.addEventListener("click", () => { shareCurrentResultToServer({ automatic: false }); });
   if (copyBtn) copyBtn.addEventListener("click", copyResult);
   if (imageBtn) imageBtn.addEventListener("click", downloadMyResultImage);
   if (closeBtn) closeBtn.addEventListener("click", dismissResult);
@@ -1573,14 +1629,291 @@ function setShareNote(text, tone = "info") {
   el.classList.toggle("hidden", !text);
 }
 
+/* ------------------------------------------------------- server bot panel */
+
+function botInstallUrl() {
+  if (!state.config) return "";
+  return state.config.bot_install_url || normalizeInstallUrl("", state.config.client_id);
+}
+
+/** Update the Group results dialog's per-server bot panel (and hide the demo
+ *  webhook controls when the bot backend is handling server sharing). */
+function updateServerPanel() {
+  const title = $("#serverShareTitle");
+  const detail = $("#serverShareDetail");
+  const statusEl = $("#serverStatus");
+  const toggleRow = $("#serverAutoShareRow");
+  const toggle = $("#serverAutoShareToggle");
+  const channel = $("#serverAutoShareChannel");
+  const install = $("#installBotLink");
+  const webhookTools = $("#webhookTools");
+  const url = botInstallUrl();
+  if (install) {
+    install.classList.toggle("hidden", !url);
+    if (url) install.href = url;
+  }
+  if (webhookTools) webhookTools.classList.toggle("hidden", botConfigured());
+  const setText = (headline, body, status = "", tone = "info") => {
+    if (title) title.textContent = headline;
+    if (detail) detail.textContent = body;
+    if (statusEl) {
+      statusEl.textContent = status;
+      statusEl.dataset.tone = tone;
+    }
+  };
+  const hideToggle = () => {
+    if (toggleRow) toggleRow.classList.add("hidden");
+    if (toggle) {
+      toggle.checked = false;
+      toggle.disabled = true;
+    }
+  };
+
+  if (!state.config || !state.config.bot_api_url) {
+    hideToggle();
+    setText(
+      "Server results with the Absolverdle bot",
+      "Server sharing turns on once the bot backend is connected. Each Discord server then gets its own results channel, and players choose whether to share each Daily result.",
+      state.mode === "guest" ? "This demo page can still use the optional webhook below for testing." : ""
+    );
+    return;
+  }
+  if (state.mode !== "discord") {
+    hideToggle();
+    setText(
+      "Server results share inside Discord",
+      "Add Absolverdle to a Discord server and launch it there. Each server has its own results channel, and players choose whether to share each Daily result.",
+      "This demo page can still use the optional webhook below for testing."
+    );
+    return;
+  }
+  if (!state.guildId) {
+    hideToggle();
+    setText(
+      "Launch from a server to share results",
+      "You're playing outside a Discord server, so there's no server results channel to post to. Open Absolverdle from a server where the bot is installed."
+    );
+    return;
+  }
+  if (!state.guildStatus) {
+    if (state.guildStatusError) {
+      hideToggle();
+      setText("Couldn't check this server's sharing settings", state.guildStatusError, state.guildStatusError, "error");
+    } else {
+      hideToggle();
+      setText(
+        "Checking this server…",
+        "Looking up this server's Absolverdle results channel.",
+        "Checking…"
+      );
+    }
+    return;
+  }
+  const summary = guildShareSummary(state.guildStatus);
+  if (title) title.textContent = summary.headline;
+  if (detail) detail.textContent = summary.detail;
+  if (toggleRow) toggleRow.classList.toggle("hidden", !summary.configured);
+  if (toggle) {
+    toggle.disabled = Boolean(state.guildStatusLoading) || !summary.configured;
+    toggle.checked = Boolean(state.guildStatus.auto_share);
+  }
+  if (channel) channel.textContent = summary.channelLabel || "this server's results channel";
+  if (statusEl) {
+    statusEl.textContent = state.guildStatusLoading ? "Refreshing server status…" : state.guildStatusError || "";
+    statusEl.dataset.tone = state.guildStatusError ? "error" : "info";
+  }
+}
+
+/** Save the player's own auto-share opt-in for this server (default is off). */
+async function onServerAutoShareChange() {
+  const toggle = $("#serverAutoShareToggle");
+  if (!toggle || !botConfigured()) return;
+  const wanted = toggle.checked;
+  const statusEl = $("#serverStatus");
+  toggle.disabled = true;
+  if (statusEl) {
+    statusEl.textContent = wanted ? "Turning on auto-share for this server…" : "Turning off auto-share for this server…";
+    statusEl.dataset.tone = "info";
+  }
+  try {
+    const res = await setServerAutoShare(state.config.bot_api_url, state.guildId, state.discordToken, wanted);
+    state.guildStatus = { ...(state.guildStatus || {}), ...res, auto_share: Boolean(res.auto_share) };
+    state.guildStatusError = null;
+    if (res.auto_share) state.botAutoFailedKey = null;
+    updateServerPanel();
+    if (statusEl) {
+      statusEl.textContent = res.auto_share
+        ? "Auto-share is on for you in this server."
+        : "Auto-share is off. You can still use Share to this server on each Daily result.";
+      statusEl.dataset.tone = res.auto_share ? "success" : "info";
+    }
+    if (res.auto_share) maybeAutoShareCurrentResult();
+  } catch (err) {
+    toggle.checked = !wanted;
+    state.guildStatusError = describeShareError(err);
+    updateServerPanel();
+    if (statusEl) {
+      statusEl.textContent = state.guildStatusError;
+      statusEl.dataset.tone = "error";
+    }
+  } finally {
+    const current = $("#serverAutoShareToggle");
+    if (current) current.disabled = Boolean(state.guildStatusLoading) || !state.guildStatus || !state.guildStatus.configured;
+  }
+}
+
+/* ------------------------------------------------------------ bot server sharing */
+
+function botConfigured() {
+  return Boolean(
+    state.mode === "discord" &&
+    state.config &&
+    state.config.bot_api_url &&
+    state.discordToken &&
+    state.guildId &&
+    state.user &&
+    String(state.user.id).startsWith("discord:")
+  );
+}
+
+function botShareKeyFor(game) {
+  if (!game || game.mode !== "daily" || !game.puzzle_no) return "";
+  return `${state.guildId || "guild"}:${resultShareKey(game.puzzle_no, game.word_length || 5)}`;
+}
+
+function botSharePosted() {
+  try {
+    const raw = window.localStorage.getItem(BOT_SHARE_POSTED_KEY);
+    const data = raw ? JSON.parse(raw) : {};
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function markBotSharePosted(key) {
+  try {
+    const posted = botSharePosted();
+    posted[key] = new Date().toISOString();
+    const keys = Object.keys(posted).sort();
+    while (keys.length > 200) {
+      const oldest = keys.shift();
+      delete posted[oldest];
+    }
+    window.localStorage.setItem(BOT_SHARE_POSTED_KEY, JSON.stringify(posted));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+/** Fetch this server's Absolverdle results-channel status (per-guild). */
+async function refreshGuildStatus() {
+  if (!botConfigured()) {
+    state.guildStatus = null;
+    state.guildStatusError = null;
+    updateServerPanel();
+    return null;
+  }
+  if (state.guildStatusLoading) return state.guildStatus;
+  state.guildStatusLoading = true;
+  updateServerPanel();
+  try {
+    const status = await getGuildStatus(state.config.bot_api_url, state.guildId, state.discordToken);
+    state.guildStatus = status;
+    state.guildStatusError = null;
+  } catch (err) {
+    console.warn("Could not load server sharing status:", err);
+    state.guildStatusError = describeShareError(err);
+  } finally {
+    state.guildStatusLoading = false;
+    updateServerPanel();
+    maybeAutoShareCurrentResult();
+  }
+  return state.guildStatus;
+}
+
+/** Share the finished Daily result to the results channel of the Discord server
+ *  the Activity was launched from. Manual shares are always allowed when the
+ *  server is configured; automatic shares require the player's backend-stored
+ *  opt-in (off by default). */
+async function shareCurrentResultToServer({ automatic = false } = {}) {
+  if (!state.booted || state.revealing || state.botSharing || !state.store) return false;
+  if (!botConfigured()) return false;
+  const game = state.game;
+  if (!game || !game.finished || state.revealing) return false;
+  if (state.view.mode !== "daily" || game.mode !== "daily" || game.puzzle_no !== state.today.puzzleNo) return false;
+  const key = botShareKeyFor(game);
+  if (!key || state.botShareKey === key) return false;
+  if (automatic) {
+    if (!state.guildStatus || !state.guildStatus.configured || !state.guildStatus.auto_share) return false;
+    if (state.botAutoFailedKey === key) return false;
+    if (botSharePosted()[key]) return false;
+  }
+
+  state.botShareKey = key;
+  state.botSharing = true;
+  if (automatic) {
+    setShareNote("Sharing your result to this server automatically…", "info");
+  } else {
+    state.botAutoFailedKey = null;
+    setShareNote("Sharing your result to this server…", "info");
+  }
+  renderResult();
+  try {
+    const payload = buildResultRequest({ guildId: state.guildId, game, difficulty: state.difficulty });
+    const res = await shareResultToServer(state.config.bot_api_url, state.discordToken, payload);
+    markBotSharePosted(key);
+    state.botAutoFailedKey = null;
+    if (state.game && botShareKeyFor(state.game) === key) {
+      setShareNote(
+        res && res.edited
+          ? "Result updated in this server's results ✓"
+          : automatic
+            ? "Result shared to this server automatically ✓"
+            : "Result shared to this server ✓",
+        "success"
+      );
+    }
+    // Refresh counts/status in the background; posted-map dedupe stops any loop.
+    refreshGuildStatus();
+    return true;
+  } catch (err) {
+    console.warn("Server share failed:", err);
+    const message = describeShareError(err);
+    if (automatic) state.botAutoFailedKey = key;
+    if (state.game && botShareKeyFor(state.game) === key) setShareNote(message, "error");
+    return false;
+  } finally {
+    state.botSharing = false;
+    state.botShareKey = null;
+    if (state.game) renderResult();
+  }
+}
+
 /** Automatically post a finished today's-Daily result (with generated card) to
- *  Discord. Fires once per completed Daily puzzle/length and never for archive or
- *  free-play rounds. */
+ *  Discord: through the server bot backend when configured, otherwise via the
+ *  legacy webhook snapshot (demo/testing). Fires once per completed Daily
+ *  puzzle/length and never for archive or free-play rounds. */
 async function maybeAutoShareCurrentResult() {
   if (!state.booted || state.revealing || state.autoSharing || !state.store) return;
   const game = state.game;
   if (!game || !game.finished || state.revealing) return;
   if (state.view.mode !== "daily" || game.mode !== "daily" || game.puzzle_no !== state.today.puzzleNo) return;
+
+  if (botConfigured()) {
+    if (state.guildStatusLoading) return;
+    if (!state.guildStatus) {
+      if (!state.guildStatusError) refreshGuildStatus();
+      return;
+    }
+    if (!state.guildStatus.configured || !state.guildStatus.auto_share) return;
+    if (state.botSharing || state.botShareKey) return;
+    const key = botShareKeyFor(game);
+    if (!key || state.botAutoFailedKey === key || botSharePosted()[key]) return;
+    await shareCurrentResultToServer({ automatic: true });
+    return;
+  }
+
   if (!autoShareEnabled()) return;
   if (state.autoShareFailedKey === game.key) return;
   const webhook = autoShareWebhookUrl();
@@ -1686,6 +2019,8 @@ async function openGroupDialog() {
   }
   const autoToggle = $("#autoShareToggle");
   if (autoToggle) autoToggle.checked = autoShareEnabled();
+  updateServerPanel();
+  if (botConfigured()) refreshGuildStatus();
   // File downloads are unavailable inside the Discord Activity iframe.
   const downloadBtn = $("#downloadGroupBtn");
   if (downloadBtn) downloadBtn.classList.toggle("hidden", state.mode === "discord");
@@ -2046,6 +2381,24 @@ function bindEvents() {
       if (autoShareToggle.checked) {
         state.autoShareFailedKey = null;
         maybeAutoShareCurrentResult();
+      }
+    });
+  }
+  const serverAutoShareToggle = $("#serverAutoShareToggle");
+  if (serverAutoShareToggle) {
+    serverAutoShareToggle.addEventListener("change", onServerAutoShareChange);
+  }
+  const installBotLink = $("#installBotLink");
+  if (installBotLink) {
+    installBotLink.addEventListener("click", async (event) => {
+      if (state.mode !== "discord" || !state.sdk || !state.sdk.commands || typeof state.sdk.commands.openExternalLink !== "function") return;
+      const url = installBotLink.href;
+      if (!url || url === "#") return;
+      event.preventDefault();
+      try {
+        await state.sdk.commands.openExternalLink({ url });
+      } catch {
+        window.open(url, "_blank", "noopener");
       }
     });
   }

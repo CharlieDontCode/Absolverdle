@@ -294,6 +294,94 @@ class StaticSiteFilesTests(unittest.TestCase):
             with Image.open(art_dir / name) as im:
                 self.assertEqual(im.convert("RGB").getpixel((8, 8)), bg_corner, f"{name} does not share the plain background")
 
+    def test_bot_backend_files_and_configuration(self):
+        for rel in (
+            "static/bot-api.js",
+            "worker/src/worker.js",
+            "worker/src/words.js",
+            "worker/src/word-data.js",
+            "worker/src/card.js",
+            "worker/migrations/0001_init.sql",
+            "worker/wrangler.toml",
+            "worker/package.json",
+            "worker/test/worker.test.mjs",
+            "worker/vendor/noble-ed25519.js",
+            "worker/vendor/noble-ed25519.LICENSE",
+            ".github/workflows/deploy-worker.yml",
+            "tools/build_worker_data.py",
+            "tools/register_discord_commands.py",
+        ):
+            path = ROOT / rel
+            self.assertTrue(path.exists(), f"Missing bot backend file: {rel}")
+            self.assertGreater(path.stat().st_size, 0, f"Empty bot backend file: {rel}")
+
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        self.assertRegex(config, r'BOT_API_URL\s*:\s*["\']{2}')
+        self.assertRegex(config, r'BOT_INSTALL_URL\s*:\s*["\']{2}')
+        stripped = re.sub(r"/\*.*?\*/", "", config, flags=re.S)
+        for forbidden in ("client_secret", "DISCORD_BOT_TOKEN", "service_role", "discord.com/api/webhooks"):
+            self.assertNotIn(forbidden.lower(), stripped.lower())
+
+        bot_js = (ROOT / "static" / "bot-api.js").read_text(encoding="utf-8")
+        for needle in (
+            "normalizeBotApiUrl",
+            "normalizeInstallUrl",
+            "buildResultRequest",
+            "shareResultToServer",
+            "getGuildStatus",
+            "setServerAutoShare",
+            "guildShareSummary",
+            "describeShareError",
+            "discord.com/oauth2/authorize",
+        ):
+            self.assertIn(needle, bot_js)
+
+        app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        for needle in (
+            'from "./bot-api.js"',
+            "botConfigured",
+            "shareCurrentResultToServer",
+            "refreshGuildStatus",
+            "updateServerPanel",
+            "onServerAutoShareChange",
+            "serverAutoShareToggle",
+            "installBotLink",
+            "BOT_SHARE_POSTED_KEY",
+        ):
+            self.assertIn(needle, app_js)
+        self.assertNotIn("DISCORD_BOT_TOKEN", app_js)
+
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for element_id in (
+            "serverSharePanel",
+            "serverShareTitle",
+            "serverShareDetail",
+            "installBotLink",
+            "serverAutoShareRow",
+            "serverAutoShareToggle",
+            "serverAutoShareChannel",
+            "serverStatus",
+            "webhookTools",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+
+        worker_js = (ROOT / "worker" / "src" / "worker.js").read_text(encoding="utf-8")
+        for needle in (
+            "verifyDiscordSignature",
+            "verifyAsync",
+            "/api/guild/status",
+            "/api/prefs",
+            "/api/result",
+            "/interactions",
+            "/absolverdle channel",
+            "allowed_mentions",
+            "buildMessageForm",
+            "shareResultToDiscord",
+        ):
+            self.assertIn(needle, worker_js)
+        # The bot token is read only from Worker secrets and never appears in the static frontend.
+        self.assertIn("env.DISCORD_BOT_TOKEN", worker_js)
+
     def test_docs_cover_setup_verification_and_group_results(self):
         setup = (ROOT / "docs" / "DISCORD_SETUP.md").read_text(encoding="utf-8")
         for phrase in (
@@ -306,7 +394,12 @@ class StaticSiteFilesTests(unittest.TestCase):
             "terms.html",
             "incoming webhook",
             "Application-owned webhook",
-            "pg_cron",
+            "Cloudflare Worker",
+            "D1",
+            "/absolverdle channel",
+            "BOT_API_URL",
+            "per-server",
+            "/interactions",
             "LAUNCH_ACTIVITY",
             "Play now!",
         ):
@@ -1198,6 +1291,70 @@ class BrowserTests(unittest.TestCase):
         self.assertIn("pattern-triangles.webp", page.evaluate("getComputedStyle(document.documentElement).backgroundImage"))
         self.assertEqual(messages, [])
 
+    def test_bot_api_helpers_and_server_panel_in_guest_demo(self):
+        page, messages = self.open_page(viewport={"width": 390, "height": 844})
+        res = page.evaluate(
+            """async () => {
+              const bot = await import('/static/bot-api.js');
+              const api = bot.normalizeBotApiUrl('https://absolverdle-bot.workers.dev///');
+              const bad = bot.normalizeBotApiUrl('not a url');
+              const install = bot.normalizeInstallUrl('', '1586276836936261735');
+              const game = {
+                finished: true, mode: 'daily', won: false, puzzle_no: 26, word_length: 6, guesses_used: 3,
+                max_guesses: 6, hint_level: 9,
+                guesses: [
+                  { word: 'ABACUS', score: ['gray','gray','gray','gray','gray','gray'] },
+                  { word: 'Abduct', score: ['gray','yellow','gray','gray','gray','gray'] },
+                  { word: 'tribes', score: ['gray','gray','gray','gray','gray','gray'] },
+                ],
+              };
+              const payload = bot.buildResultRequest({ guildId: '123456789012345678', game, difficulty: 'hard' });
+              let threw = '';
+              try { bot.buildResultRequest({ guildId: '', game }); } catch (err) { threw = err.message; }
+              let notDaily = '';
+              try { bot.buildResultRequest({ guildId: '123456789012345678', game: { ...game, mode: 'free' } }); } catch (err) { notDaily = err.message; }
+              const configErr = bot.describeShareError(Object.assign(new Error('x'), { code: 'not_configured' }));
+              const summaryOk = bot.guildShareSummary({ configured: true, channel_id: '333333333333333333', channel_name: 'results', auto_share: false });
+              const summaryNo = bot.guildShareSummary({ configured: false });
+              const summaryNone = bot.guildShareSummary(null);
+              return { api, bad, install, payload, threw, notDaily, configErr, summaryOk, summaryNo, summaryNone };
+            }"""
+        )
+        self.assertEqual(res["api"], "https://absolverdle-bot.workers.dev")
+        self.assertEqual(res["bad"], "")
+        self.assertEqual(
+            res["install"],
+            "https://discord.com/oauth2/authorize?client_id=1586276836936261735&scope=bot+applications.commands&permissions=117760",
+        )
+        payload = res["payload"]
+        self.assertEqual(payload["guild_id"], "123456789012345678")
+        self.assertEqual(payload["length"], 6)
+        self.assertEqual(payload["puzzle_no"], 26)
+        self.assertEqual(payload["guesses"], ["abacus", "abduct", "tribes"])
+        self.assertTrue(payload["gave_up"])
+        self.assertEqual(payload["difficulty"], "hard")
+        self.assertEqual(payload["hint_level"], 2)
+        self.assertIn("discord server", res["threw"].lower())
+        self.assertIn("daily", res["notDaily"].lower())
+        self.assertIn("/absolverdle channel", res["configErr"])
+        self.assertTrue(res["summaryOk"]["configured"])
+        self.assertIn("results", res["summaryOk"]["headline"])
+        self.assertFalse(res["summaryNo"]["configured"])
+        self.assertIn("/absolverdle channel", res["summaryNo"]["detail"])
+        self.assertIn("Checking", res["summaryNone"]["headline"])
+
+        page.click("#groupBtn")
+        page.wait_for_selector("#groupDialog[open]", timeout=5000)
+        page.wait_for_timeout(450)
+        self.assertTrue(page.locator("#serverSharePanel").is_visible())
+        self.assertIn("server", page.inner_text("#serverShareTitle").lower())
+        install_href = page.get_attribute("#installBotLink", "href")
+        self.assertTrue(install_href.startswith("https://discord.com/oauth2/authorize?client_id=1586276836936261735"))
+        self.assertTrue(page.locator("#installBotLink").is_visible())
+        self.assertTrue(page.locator("#webhookTools").is_visible())
+        self.assertTrue(page.locator("#webhookInput").is_visible())
+        self.assertFalse(page.locator("#serverAutoShareRow").is_visible())
+        self.assertEqual(messages, [])
 
 if __name__ == "__main__":
     unittest.main()

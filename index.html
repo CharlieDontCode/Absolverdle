@@ -141,24 +141,41 @@
         </button>
       </div>
       <div class="modal-body group-body">
-        <p class="group-lead">A Wordle-style custom results image with three player cards (you, if you finished today's Daily, plus sample players). <strong>Auto-share</strong> posts your own finished Daily result (with its generated image) to Discord automatically. You can also download the PNG or post a demo group through an incoming webhook with a <strong>Play now!</strong> button.</p>
+        <p class="group-lead">A Wordle-style custom results image with three player cards (you, if you finished today's Daily, plus sample players). Inside a Discord server, Absolverdle's bot can share finished Daily results to that server's own results channel — each player chooses whether to share. You can also download the PNG (demo site) or test a demo snapshot through an incoming webhook below.</p>
         <div class="group-preview">
           <canvas id="groupCanvas" width="1000" height="432" aria-label="Preview of the custom Absolverdle group result image"></canvas>
         </div>
         <div class="group-controls">
-          <label class="toggle-row" for="autoShareToggle">
-            <input type="checkbox" id="autoShareToggle" checked>
-            <span><strong>Auto-share my Daily result</strong> — automatically post my name, score, generated result image and a Play now! button when I finish today's Daily. Works inside Discord automatically; in the demo site, save a webhook below to test it here.</span>
-          </label>
-          <label class="field-label" for="webhookInput">Discord webhook URL <span>(needed for auto-share and posting; saved only in this browser unless set in config.js)</span></label>
-          <input id="webhookInput" class="text-input" type="url" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false">
-          <div class="group-actions">
-            <button id="postGroupBtn" class="btn btn-primary" type="button" disabled>Post demo to Discord</button>
-            <button id="downloadGroupBtn" class="btn btn-secondary" type="button">Download card PNG</button>
-            <button id="refreshGroupBtn" class="btn btn-ghost" type="button">Refresh preview</button>
+          <section class="server-panel" id="serverSharePanel" aria-labelledby="serverShareTitle">
+            <div class="server-panel-head">
+              <div>
+                <span class="server-kicker">Discord server results</span>
+                <h3 class="server-title" id="serverShareTitle">Server results with the Absolverdle bot</h3>
+                <p class="server-detail" id="serverShareDetail">Add Absolverdle to your Discord server, then launch it from that server to share finished Daily results with players there.</p>
+              </div>
+              <a id="installBotLink" class="btn btn-secondary server-install-btn hidden" href="#" target="_blank" rel="noopener">Add Absolverdle to your server</a>
+            </div>
+            <label class="toggle-row server-toggle hidden" for="serverAutoShareToggle" id="serverAutoShareRow">
+              <input type="checkbox" id="serverAutoShareToggle">
+              <span><strong>Auto-share my Daily result in this server</strong> — off by default. When on, finishing today's Daily (5 or 6 letters) shares it to <span id="serverAutoShareChannel">this server's results channel</span> automatically. Only players in this server see it.</span>
+            </label>
+            <p id="serverStatus" class="group-status" role="status" aria-live="polite"></p>
+          </section>
+          <div id="webhookTools" class="webhook-tools">
+            <label class="toggle-row" for="autoShareToggle">
+              <input type="checkbox" id="autoShareToggle" checked>
+              <span><strong>Auto-share my Daily result</strong> — automatically post my name, score, generated result image and a Play now! button when I finish today's Daily. Works inside Discord automatically; in the demo site, save a webhook below to test it here.</span>
+            </label>
+            <label class="field-label" for="webhookInput">Discord webhook URL <span>(demo/test fallback; saved only in this browser unless set in config.js)</span></label>
+            <input id="webhookInput" class="text-input" type="url" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false">
+            <div class="group-actions">
+              <button id="postGroupBtn" class="btn btn-primary" type="button" disabled>Post demo to Discord</button>
+              <button id="downloadGroupBtn" class="btn btn-secondary" type="button">Download card PNG</button>
+              <button id="refreshGroupBtn" class="btn btn-ghost" type="button">Refresh preview</button>
+            </div>
+            <p id="groupStatus" class="group-status" role="status" aria-live="polite"></p>
+            <p class="group-note">The incoming webhook is a one-time snapshot — not a verified <strong>APP</strong> bot, and it won't auto-update who is playing. For per-server results, install the Absolverdle bot and use <strong>Share to this server</strong>. <a href="https://github.com/CharlieDontCode/Absolverdle/blob/main/docs/DISCORD_SETUP.md" target="_blank" rel="noopener">Bot setup guide →</a></p>
           </div>
-          <p id="groupStatus" class="group-status" role="status" aria-live="polite"></p>
-          <p class="group-note">This static demo posts a one-time snapshot as an incoming webhook identity — not as a verified <strong>APP</strong> bot, and it won't auto-update who is playing. <a href="https://github.com/CharlieDontCode/Absolverdle/blob/main/docs/DISCORD_SETUP.md" target="_blank" rel="noopener">What the full Wordle-style group setup needs →</a></p>
         </div>
       </div>
     </div>
