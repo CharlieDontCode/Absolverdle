@@ -12,6 +12,13 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { BALOO2_700_TTF_BASE64, BALOO2_800_TTF_BASE64 } from "./card-fonts.js";
 import { RESVG_WASM_BASE64 } from "./resvg-wasm-data.js";
 
+/* Satori reads process.env.JEST_WORKER_ID while rendering. Workers only expose
+ * `process` when nodejs_compat is enabled; keep a tiny fallback so the card
+ * renderer also works in runtimes without Node globals (and in unit tests). */
+if (typeof globalThis.process === "undefined") {
+  globalThis.process = { env: {} };
+}
+
 export const CARD_COLORS = {
   bg: "#0e1713",
   card: "#18241e",
