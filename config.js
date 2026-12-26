@@ -34,6 +34,6 @@ window.ABSOLDERDLE_CONFIG = {
   DISCORD_CLIENT_ID: "1586276836936261735",
   DAILY_START_DATE: "2026-12-01",
   GROUP_WEBHOOK_URL: "",
-  BOT_API_URL: "",
+  BOT_API_URL: "https://absolverdle-bot.minecraft7758258.workers.dev",
   BOT_INSTALL_URL: ""
 };

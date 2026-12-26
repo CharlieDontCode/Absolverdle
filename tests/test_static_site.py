@@ -316,7 +316,7 @@ class StaticSiteFilesTests(unittest.TestCase):
             self.assertGreater(path.stat().st_size, 0, f"Empty bot backend file: {rel}")
 
         config = (ROOT / "config.js").read_text(encoding="utf-8")
-        self.assertRegex(config, r'BOT_API_URL\s*:\s*["\']{2}')
+        self.assertRegex(config, r'BOT_API_URL\s*:\s*["\'](?:https://[^"\']+)?["\']')
         self.assertRegex(config, r'BOT_INSTALL_URL\s*:\s*["\']{2}')
         stripped = re.sub(r"/\*.*?\*/", "", config, flags=re.S)
         for forbidden in ("client_secret", "DISCORD_BOT_TOKEN", "service_role", "discord.com/api/webhooks"):
