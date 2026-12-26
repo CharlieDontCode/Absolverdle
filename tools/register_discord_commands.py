@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Register Absolverdle's /absolverdle slash commands with Discord.
+"""Register the /absolverdle slash command with Discord.
+
+The Absolverdle Activity automatically owns an Entry Point ("Launch") command.
+Discord rejects bulk command overwrites that drop that Entry Point command, so
+this script syncs only our own /absolverdle command:
+
+  * GET the existing command list in the scope (global or one guild)
+  * PATCH our command by id when it already exists, otherwise POST it
+  * never touch other commands (the Activity Entry Point stays intact)
 
 Usage:
-  DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py
-  DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py --guild 123456789012345678
-  python tools/register_discord_commands.py --dry-run
+    DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py --guild 123...
+    DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py
+    python tools/register_discord_commands.py --dry-run
+    DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py --list
+    DISCORD_BOT_TOKEN=... python tools/register_discord_commands.py --clear-guild 123...
 
-Environment variables:
-  DISCORD_BOT_TOKEN  Bot token from the Discord Developer Portal (Bot page).
-  DISCORD_CLIENT_ID  Optional Application ID; falls back to config.js.
-  DISCORD_GUILD_ID   Optional server ID for instant guild-scoped registration.
-
-The bot token is never stored by this script. In GitHub Actions the token comes
-from repository secrets; locally export it for this command only.
+DISCORD_CLIENT_ID, DISCORD_GUILD_ID and DISCORD_BOT_TOKEN can be passed as
+environment variables instead of flags; the client ID falls back to config.js.
 """
 from __future__ import annotations
 
@@ -26,17 +31,14 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-API_BASE = "https://discord.com/api/v10"
+COMMAND_NAME = "absolverdle"
+API_BASE = os.environ.get("DISCORD_API_BASE", "https://discord.com/api/v10").rstrip("/")
 ID_RE = re.compile(r"^\d{5,25}$")
 
 
-def github_error(message: str) -> str:
-    """Format a message as a GitHub Actions annotation (also readable locally)."""
-    return f"::error title=Absolverdle slash command registration::{message}"
-
-
 def fail(message: str) -> None:
-    print(github_error(message), flush=True)
+    """Print a GitHub Actions error annotation (when run in CI) and exit 1."""
+    print(f"::error title=Absolverdle slash command registration::{message}", file=sys.stderr)
     raise SystemExit(1)
 
 
@@ -44,35 +46,34 @@ def client_id_from_config() -> str:
     config = ROOT / "config.js"
     if not config.exists():
         return ""
-    match = re.search(
-        r'DISCORD_CLIENT_ID\s*:\s*["\'](\d{5,25})["\']',
-        config.read_text(encoding="utf-8"),
-    )
+    match = re.search(r'DISCORD_CLIENT_ID\s*:\s*["\'](\d{5,25})["\']', config.read_text(encoding="utf-8"))
     return match.group(1) if match else ""
 
 
-def normalize_bot_token(raw: str) -> str:
-    """Accept a raw token, trimmed token, or an accidental 'Bot <token>' paste."""
-    token = str(raw or "").strip().strip('"').strip("'")
-    return re.sub(r"(?i)^bot\s+", "", token).strip()
+def normalize_token(raw: str) -> str:
+    """Trim whitespace/quotes and an optional ``Bot `` prefix copied by mistake."""
+    token = str(raw or "").strip().strip('"').strip("'").strip()
+    token = re.sub(r"(?i)^bot\s+", "", token).strip()
+    return token
 
 
 def build_commands() -> list[dict]:
+    """The single /absolverdle command with its admin subcommands."""
     return [
         {
-            "name": "absolverdle",
-            "description": "Absolverdle server results setup",
+            "name": COMMAND_NAME,
+            "description": "Set up Absolverdle Daily results for this server",
             "dm_permission": False,
             "options": [
                 {
                     "type": 1,
                     "name": "channel",
-                    "description": "Pick this server's Absolverdle results channel (Manage Server only)",
+                    "description": "Choose the channel where shared Daily results are posted",
                     "options": [
                         {
                             "type": 7,
                             "name": "channel",
-                            "description": "Text or announcement channel for shared Daily results",
+                            "description": "Results channel (regular text or announcement channel)",
                             "required": True,
                             "channel_types": [0, 5],
                         }
@@ -81,7 +82,7 @@ def build_commands() -> list[dict]:
                 {
                     "type": 1,
                     "name": "disable",
-                    "description": "Stop Absolverdle from posting in this server (Manage Server only)",
+                    "description": "Stop Absolverdle from posting shared results in this server",
                 },
                 {
                     "type": 1,
@@ -91,111 +92,146 @@ def build_commands() -> list[dict]:
                 {
                     "type": 1,
                     "name": "data-delete",
-                    "description": "Delete this server's stored Absolverdle results and settings (Manage Server only)",
+                    "description": "Delete this server's Absolverdle results and settings",
                 },
             ],
         }
     ]
 
 
-def request_json(method: str, url: str, token: str, payload: object | None = None) -> object:
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    request = urllib.request.Request(
-        url,
-        data=data,
-        method=method,
-        headers={
-            "Authorization": f"Bot {token}",
-            "Content-Type": "application/json",
-            "User-Agent": "Absolverdle-command-registrar/1.0",
-        },
-    )
+def request_json(method: str, url: str, token: str, payload: dict | list | None = None):
+    data = None
+    headers = {
+        "Authorization": f"Bot {token}",
+        "Accept": "application/json",
+        "User-Agent": "Absolverdle-Command-Registrar/1.0",
+    }
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            body = response.read().decode("utf-8")
-            return json.loads(body) if body else {}
+            raw = response.read().decode("utf-8", "replace")
+            return json.loads(raw) if raw.strip() else None
     except urllib.error.HTTPError as err:
         raw = err.read().decode("utf-8", "replace")
-        detail = raw
         try:
-            parsed = json.loads(raw)
-            detail = parsed.get("message") or raw
+            parsed = json.loads(raw) if raw else None
+        except json.JSONDecodeError:
+            parsed = None
+        detail = ""
+        if isinstance(parsed, dict):
+            parts = []
+            if parsed.get("message"):
+                parts.append(str(parsed["message"]))
             if parsed.get("errors"):
-                detail = f"{detail} {json.dumps(parsed['errors'])}"
-        except Exception:
-            pass
+                parts.append(json.dumps(parsed["errors"], ensure_ascii=False))
+            detail = " ".join(parts)
+        elif raw.strip():
+            detail = raw.strip()[:600]
+        if not detail:
+            detail = str(err.reason)
         hint = ""
-        if err.code == 401:
+        if err.code in (401, 403):
             hint = (
-                " Check that the DISCORD_BOT_TOKEN secret is the current Bot token from the Discord "
-                "Developer Portal (Bot -> Reset Token), with no quotes or extra text."
+                " Check that the DISCORD_BOT_TOKEN secret is the raw Bot token from the Developer Portal"
+                " (Bot -> Reset Token), not the Application/Client ID or Public Key."
             )
-        elif err.code == 403:
-            hint = " Check that the bot belongs to this application and DISCORD_CLIENT_ID matches it."
-        fail(f"Discord API error {err.code} for {method} {url}: {detail}.{hint}")
-        raise AssertionError("unreachable")
+        fail(f"Discord API error {err.code} for {method} {url}: {detail.rstrip('.')}.{hint}")
     except urllib.error.URLError as err:
-        fail(f"Could not reach Discord to register slash commands: {err.reason}")
-        raise AssertionError("unreachable")
+        fail(f"Could not reach Discord ({method} {url}): {err.reason}")
+
+
+def find_our_command(commands) -> dict | None:
+    if not isinstance(commands, list):
+        return None
+    for command in commands:
+        if isinstance(command, dict) and str(command.get("name", "")).lower() == COMMAND_NAME:
+            return command
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Register Absolverdle's /absolverdle slash commands.")
-    parser.add_argument("--guild", default=os.environ.get("DISCORD_GUILD_ID", "").strip(), help="Optional Discord server ID for instant guild commands.")
-    parser.add_argument("--client-id", default=os.environ.get("DISCORD_CLIENT_ID", "").strip(), help="Discord Application ID (defaults to DISCORD_CLIENT_ID or config.js).")
-    parser.add_argument("--clear-guild", action="store_true", help="Clear commands for --guild (requires --guild).")
-    parser.add_argument("--list", action="store_true", help="List currently registered commands instead of replacing them.")
+    parser = argparse.ArgumentParser(
+        description="Register /absolverdle commands without touching the Activity Entry Point command."
+    )
+    parser.add_argument("--guild", default=os.environ.get("DISCORD_GUILD_ID", "").strip(),
+                        help="Optional guild ID for instant registration (otherwise global).")
+    parser.add_argument("--client-id", default=os.environ.get("DISCORD_CLIENT_ID", "").strip(),
+                        help="Discord Application ID (defaults to env or config.js).")
+    parser.add_argument("--clear-guild", default="", metavar="GUILD_ID",
+                        help="Delete only Absolverdle's commands from this guild.")
+    parser.add_argument("--list", action="store_true", help="List existing commands in the target scope.")
     parser.add_argument("--dry-run", action="store_true", help="Print the command payload without calling Discord.")
     args = parser.parse_args(argv)
 
-    commands = build_commands()
+    commands_payload = build_commands()
     if args.dry_run:
-        print(json.dumps(commands, indent=2))
+        print(json.dumps(commands_payload, indent=2, ensure_ascii=False))
         return 0
 
-    raw_client_id = args.client_id.strip()
-    client_id = raw_client_id if ID_RE.match(raw_client_id) else client_id_from_config()
-    if not client_id:
-        fail("Could not determine the Discord Application ID. Set DISCORD_CLIENT_ID or pass --client-id.")
+    client_id = (args.client_id or client_id_from_config()).strip()
+    if not ID_RE.match(client_id):
+        fail(f"Could not determine a numeric Discord Application ID (got {client_id!r}). Pass --client-id or set DISCORD_CLIENT_ID.")
 
-    token = normalize_bot_token(os.environ.get("DISCORD_BOT_TOKEN", ""))
+    token = normalize_token(os.environ.get("DISCORD_BOT_TOKEN", ""))
     if not token:
         fail(
-            "DISCORD_BOT_TOKEN is not set. Add the bot token as the GitHub Actions secret "
-            "DISCORD_BOT_TOKEN (Settings -> Secrets and variables -> Actions) and run the workflow again."
-        )
-
-    guild = (args.guild or "").strip()
-    if guild and not ID_RE.match(guild):
-        fail(
-            f"DISCORD_GUILD_ID / --guild must be a numeric Discord server ID (got {guild!r}). "
-            "Remove the optional DISCORD_GUILD_ID secret to register global commands instead."
+            "DISCORD_BOT_TOKEN is missing. Add the raw Bot token from the Discord Developer Portal"
+            " as a GitHub Actions secret or environment variable (never commit it)."
         )
 
     base = f"{API_BASE}/applications/{client_id}"
+
     if args.clear_guild:
-        if not guild:
-            fail("--clear-guild needs --guild <server-id> or DISCORD_GUILD_ID.")
-        request_json("PUT", f"{base}/guilds/{guild}/commands", token, [])
-        print(f"Cleared guild commands for server {guild}.")
+        guild = args.clear_guild.strip()
+        if not ID_RE.match(guild):
+            fail(f"--clear-guild must be a numeric Discord server ID, got {guild!r}.")
+        scope = f"{base}/guilds/{guild}/commands"
+        existing = request_json("GET", scope, token) or []
+        ours = [c for c in existing if isinstance(c, dict) and str(c.get("name", "")).lower() == COMMAND_NAME]
+        if not ours:
+            print(f"No /{COMMAND_NAME} command is registered in guild {guild}; nothing to clear.")
+            return 0
+        for command in ours:
+            request_json("DELETE", f"{scope}/{command['id']}", token)
+        print(f"Deleted /{COMMAND_NAME} from guild {guild}; other commands were not touched.")
         return 0
 
+    guild = args.guild.strip()
+    if guild and not ID_RE.match(guild):
+        fail(f"DISCORD_GUILD_ID/--guild must be a numeric Discord server ID, got {guild!r}.")
     scope = f"{base}/guilds/{guild}/commands" if guild else f"{base}/commands"
+
     if args.list:
-        existing = request_json("GET", scope, token)
-        names = [f"/{c.get('name', '?')}" for c in existing] if isinstance(existing, list) else []
-        print(f"Registered commands for {'server ' + guild if guild else 'global'}: {', '.join(names) or '(none)'}")
+        existing = request_json("GET", scope, token) or []
+        rows = [
+            {"name": c.get("name"), "id": c.get("id"), "type": c.get("type")}
+            for c in existing
+            if isinstance(c, dict)
+        ]
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
         return 0
 
-    registered = request_json("PUT", scope, token, commands)
-    names = [f"/{c.get('name', '?')}" for c in registered if isinstance(c, dict)] if isinstance(registered, list) else []
-    destination = f"server {guild}" if guild else "globally"
-    print(f"Registered {len(names)} command(s) {destination}: {', '.join(names) or '/absolverdle'}")
-    if not guild:
-        print(
-            "Global commands can take up to an hour to appear in Discord. "
-            "Set the optional DISCORD_GUILD_ID secret to register instantly in your test server."
-        )
+    payload = commands_payload[0]
+    existing = request_json("GET", scope, token) or []
+    ours = find_our_command(existing)
+    if ours:
+        result = request_json("PATCH", f"{scope}/{ours['id']}", token, payload)
+        action = "Updated"
+    else:
+        result = request_json("POST", scope, token, payload)
+        action = "Registered"
+
+    result = result if isinstance(result, dict) else {}
+    command_id = result.get("id") or (ours or {}).get("id") or "?"
+    target = f"guild {guild}" if guild else "globally"
+    print(f"{action} /{COMMAND_NAME} {target} (id {command_id}). Existing commands (including the Activity Entry Point) were left untouched.")
+    if guild:
+        print("Guild commands are available immediately in that server.")
+    else:
+        print("Global commands can take up to an hour to appear in Discord; set DISCORD_GUILD_ID to test instantly in one server.")
     return 0
 
 
