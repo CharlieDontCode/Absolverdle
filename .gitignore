@@ -13,3 +13,7 @@ venv/
 # OS / editors
 .DS_Store
 Thumbs.db
+
+# Worker dependencies / local state (generated card font + wasm data lives in worker/src)
+node_modules/
+worker/.wrangler/

@@ -76,8 +76,10 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: worker/package.json
-
+          cache-dependency-path: worker/package-lock.json
+      - name: Install worker dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: npm ci --no-audit --no-fund
       - name: Run worker tests
         if: steps.config.outputs.configured == 'true'
         run: node --test test/worker.test.mjs

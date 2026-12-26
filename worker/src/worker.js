@@ -139,10 +139,20 @@ async function discordFetch(env, path, { method = "GET", auth = "bot", token = n
   return { ok: response.ok, status: response.status, data };
 }
 
-function avatarUrlFor(user) {
-  if (!user || !user.avatar || !user.id) return null;
-  const ext = String(user.avatar).startsWith("a_") ? "gif" : "png";
-  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+function avatarUrlFor(user, env) {
+  if (!user || !user.id) return null;
+  const base = String((env && env.DISCORD_CDN_BASE) || "https://cdn.discordapp.com").replace(/\/+$/, "");
+  if (user.avatar) {
+    const ext = String(user.avatar).startsWith("a_") ? "gif" : "png";
+    return `${base}/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+  }
+  let index = 0;
+  try {
+    index = Number((BigInt(String(user.id)) >> 22n) % 6n);
+  } catch {
+    index = 0;
+  }
+  return `${base}/embed/avatars/${index}.png`;
 }
 
 async function verifyUserToken(env, request) {
@@ -162,7 +172,7 @@ async function verifyUserToken(env, request) {
       id: String(u.id),
       username: String(u.username || "Player"),
       displayName: String(u.global_name || u.username || "Player").trim().slice(0, 80) || "Player",
-      avatarUrl: avatarUrlFor(u),
+      avatarUrl: avatarUrlFor(u, env),
     },
   };
 }

@@ -39,6 +39,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const MIGRATION = readFileSync(path.join(ROOT, "worker", "migrations", "0001_init.sql"), "utf8");
 const BOT_TOKEN = "test-bot-token";
+const MOCK_AVATAR_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const CLIENT_ID = "1586276836936261735";
 
 /* --------------------------------------------------------------- D1 adapter */
@@ -153,6 +154,12 @@ async function createDiscordMock() {
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify(body));
       };
+      if (url.pathname.startsWith("/cdn/")) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "image/png");
+        res.end(MOCK_AVATAR_PNG);
+        return;
+      }
       const auth = String(req.headers.authorization || "");
       const channelMessages = /^\/api\/v10\/channels\/([^/]+)\/messages(?:\/([^/]+))?$/.exec(url.pathname);
       const userMe = /^\/api\/v10\/users\/@me$/.exec(url.pathname);
@@ -237,6 +244,7 @@ async function makeEnv(discord) {
       DAILY_START_DATE,
       ACTIVITY_URL: "https://charliedontcode.github.io/Absolverdle/",
       DISCORD_API_BASE: discord.base,
+      DISCORD_CDN_BASE: discord.base.replace(/\/api\/v10$/, "") + "/cdn",
       ALLOWED_ORIGINS: "",
     },
   };
