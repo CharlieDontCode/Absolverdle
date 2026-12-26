@@ -66,15 +66,16 @@ pack is at **`assets/discord/Absolverdle_Discord_Art_Assets.zip`**.
 | Portal field | File | Size / spec |
 | --- | --- | --- |
 | General Information → **App Icon** | `app-icon-1024.png` | 1024×1024 PNG, 1:1, ≤10 MB (the BOLV tile icon) |
-| General Information → **Cover Image** | `cover-image-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB |
-| General Information → **Banner** | `banner-680x240.png` | 680×240 PNG, 17:6, ≤10 MB |
-| Activities → Assets → **Cover Art** | `activity-cover-art-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB (title + artwork) |
+| General Information → **Cover Image** | `cover-image-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB — plain green + faint triangle texture with title, icon and tiles on top |
+| General Information → **Banner** | `banner-680x240.png` | 680×240 PNG, 17:6, ≤10 MB — plain green + faint triangle texture with title, icon and BOLV tiles on top |
+| Activities → Assets → **Cover Art** | `activity-cover-art-1024x576.png` | 1024×576 PNG, 16:9, ≤10 MB — plain green + faint triangle texture with centred title, icon and chips on top |
 | Activities → Assets → **Background** | `activity-background-1024x576.png` | 1024×576 PNG, 16:9 — plain Absolverdle green with the same faint tiled triangle texture as the site and Draw a Match |
 | Activities → Assets → **Video Preview** (optional) | not included | 640×360 MP4, ≤0.5 MB, ≤10 seconds; record a short clip of the Activity if desired |
 
-The Activity background intentionally has **no hero art or logo baked in** — just
-the plain colour + faint triangle overlay — so Discord's grid-view UI stays
-readable on top.
+The Activity background intentionally has **no text, icon or hero art baked in** —
+just the plain colour + faint triangle overlay — so Discord's grid-view UI stays
+readable on top. The other three images use the same background with the brand
+texts, BOLV icon and decorative tiles layered on top.
 
 ### 2.3 Installation & OAuth2
 
@@ -147,8 +148,9 @@ From Discord's “Enabling Discovery” docs:
    content, and respect intellectual property.
 
 > **Absolver IP note:** Absolverdle is a non-commercial fan word game. The icon,
-> cover art, UI and code in this repo were created for this project (hero art is
-> original AI-generated key art), but the words and lore references come from
+> portal backgrounds/text layouts, UI and code in this repo were created for this
+> project (the optional `source-hero.webp` key art is original AI-generated art
+> kept as a source asset, but it is not used in the final portal images), while the words and lore references come from
 > Absolver (© Sloclap / Devolver Digital). The privacy/terms pages state it is
 > fan-made and not affiliated with or endorsed by Sloclap, Devolver Digital or
 > Discord. Be transparent if Discord's review asks about the IP; if you plan a

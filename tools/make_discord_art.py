@@ -1,16 +1,19 @@
-"""Generate Discord Developer Portal art assets for Absolverdle from the local hero art.
+"""Generate Discord Developer Portal art assets for Absolverdle.
+
+All portal images use the same plain Absolverdle green background with the faint
+tiled triangle texture overlay (no hero artwork); cover/banner/Activity cover art
+place the brand texts, BOLV icon and decorative tiles on top of it.
 
 Outputs (in assets/discord/):
-  app-icon-1024.png               1024x1024  App Icon
-  cover-image-1024x576.png        1024x576   Cover Image
-  banner-680x240.png              680x240    Banner
-  activity-cover-art-1024x576.png 1024x576   Activity Cover Art
-  activity-background-1024x576.png 1024x576  Activity Background (plain green + faint texture)
+  app-icon-1024.png               1024x1024  App Icon (BOLV tiles)
+  cover-image-1024x576.png        1024x576   Cover Image (plain texture + brand lockup)
+  banner-680x240.png              680x240    Banner (plain texture + brand lockup)
+  activity-cover-art-1024x576.png 1024x576   Activity Cover Art (plain texture + centred title)
+  activity-background-1024x576.png 1024x576  Activity Background (plain texture only)
   Absolverdle_Discord_Art_Assets.zip
 
 Run: python tools/make_discord_art.py
-Requires Pillow, assets/discord/source-hero.webp (hero key art) and
-assets/discord/source-texture.webp (tiled triangle overlay).
+Requires Pillow and assets/discord/source-texture.webp (tiled triangle overlay).
 """
 
 from __future__ import annotations
@@ -27,7 +30,6 @@ ASSETS = ROOT / "assets"
 OUT = ASSETS / "discord"
 FONT_DISPLAY = ASSETS / "fonts" / "Baloo2.ttf"
 ICON_PATH = ASSETS / "icon.png"
-HERO_PATH = OUT / "source-hero.webp"
 TEXTURE_PATH = OUT / "source-texture.webp"
 
 # Accent colours shared with the in-app theme.
@@ -240,22 +242,9 @@ def make_app_icon() -> None:
     icon.save(OUT / "app-icon-1024.png", "PNG", optimize=True)
 
 
-def make_cover_image(hero: Image.Image) -> None:
+def make_cover_image() -> None:
     w, h = 1024, 576
-    base = cover_fit(hero, w, h, zoom=1.0).convert("RGBA")
-    # Darken left for text, keep the valley/sunset on the right bright.
-    overlay = horizontal_gradient(
-        w, h,
-        [
-            (0.0, (7, 16, 11, 242)),
-            (0.40, (8, 18, 13, 214)),
-            (0.62, (9, 20, 14, 120)),
-            (0.82, (9, 20, 14, 26)),
-            (1.0, (9, 20, 14, 0)),
-        ],
-    )
-    base.alpha_composite(overlay)
-    base.alpha_composite(vertical_gradient(w, h, [(0.0, (5, 12, 9, 55)), (0.35, (5, 12, 9, 0)), (0.72, (5, 12, 9, 0)), (1.0, (5, 12, 9, 130))]))
+    base = plain_texture_background(w, h).convert("RGBA")
 
     paste_icon(base, 62, 64, 112, 27)
     draw = ImageDraw.Draw(base)
@@ -272,21 +261,9 @@ def make_cover_image(hero: Image.Image) -> None:
     base.convert("RGB").save(OUT / "cover-image-1024x576.png", "PNG", optimize=True)
 
 
-def make_banner(hero: Image.Image) -> None:
+def make_banner() -> None:
     w, h = 680, 240
-    base = cover_fit(hero, w, h, focus_x=0.52, focus_y=0.42, zoom=1.0).convert("RGBA")
-    base.alpha_composite(
-        horizontal_gradient(
-            w, h,
-            [
-                (0.0, (7, 16, 11, 246)),
-                (0.42, (8, 18, 13, 222)),
-                (0.72, (9, 20, 14, 118)),
-                (1.0, (9, 20, 14, 42)),
-            ],
-        )
-    )
-    base.alpha_composite(vertical_gradient(w, h, [(0.0, (5, 12, 9, 50)), (0.5, (5, 12, 9, 0)), (1.0, (5, 12, 9, 120))]))
+    base = plain_texture_background(w, h).convert("RGBA")
 
     paste_icon(base, 30, 46, 76, 19)
     draw = ImageDraw.Draw(base)
@@ -300,11 +277,9 @@ def make_banner(hero: Image.Image) -> None:
     base.convert("RGB").save(OUT / "banner-680x240.png", "PNG", optimize=True)
 
 
-def make_activity_cover(hero: Image.Image) -> None:
+def make_activity_cover() -> None:
     w, h = 1024, 576
-    base = cover_fit(hero, w, h, focus_x=0.58, focus_y=0.45, zoom=1.12).convert("RGBA")
-    base.alpha_composite(vertical_gradient(w, h, [(0.0, (6, 14, 10, 155)), (0.42, (6, 14, 10, 96)), (0.72, (6, 14, 10, 110)), (1.0, (6, 14, 10, 205))]))
-    base.alpha_composite(horizontal_gradient(w, h, [(0.0, (6, 14, 10, 120)), (0.5, (6, 14, 10, 30)), (1.0, (6, 14, 10, 100))]))
+    base = plain_texture_background(w, h).convert("RGBA")
 
     paste_icon(base, 448, 54, 128, 31)
     draw = ImageDraw.Draw(base)
@@ -336,14 +311,13 @@ def make_activity_cover(hero: Image.Image) -> None:
     base.convert("RGB").save(OUT / "activity-cover-art-1024x576.png", "PNG", optimize=True)
 
 
-def make_activity_background() -> None:
-    """Grid-view background: plain Absolverdle green with a faint triangle texture.
+def plain_texture_background(w: int, h: int) -> Image.Image:
+    """Plain Absolverdle deep green with the faint tiled triangle texture overlay.
 
-    This mirrors the Draw a Match site treatment: a flat background colour (with a
-    very subtle warm glow) and the tiled triangle pattern overlaid at low opacity.
-    No hero art or baked logo, so the Activity UI always reads cleanly on top.
+    Mirrors the Draw a Match site treatment: a flat background colour (with a very
+    subtle warm glow), the tiled triangle pattern at low opacity, and a gentle
+    vignette. No hero artwork or text, so brand text/UI can be placed cleanly on top.
     """
-    w, h = 1024, 576
     tile = 560  # same tiled texture size as the match-draw site body
     if not TEXTURE_PATH.exists():
         raise SystemExit(f"Missing texture overlay: {TEXTURE_PATH}")
@@ -380,7 +354,7 @@ def make_activity_background() -> None:
     screened = ImageChops.screen(base, tiled_rgb)
     result = Image.blend(base, screened, 0.085)
 
-    # 4) Gentle vignette so the edges sit back behind Discord's grid-view UI.
+    # 4) Gentle vignette so the edges sit back behind Discord's UI.
     vignette = Image.new("L", (w, h), 0)
     vig_px = vignette.load()
     for y in range(h):
@@ -393,7 +367,12 @@ def make_activity_background() -> None:
     shade.putalpha(vignette)
     final = result.convert("RGBA")
     final.alpha_composite(shade)
-    final.convert("RGB").save(OUT / "activity-background-1024x576.png", "PNG", optimize=True)
+    return final.convert("RGB")
+
+
+def make_activity_background() -> None:
+    """Grid-view background: plain Absolverdle green + faint triangle texture only."""
+    plain_texture_background(1024, 576).save(OUT / "activity-background-1024x576.png", "PNG", optimize=True)
 
 
 def write_readme() -> None:
@@ -408,18 +387,22 @@ def write_readme() -> None:
         "",
         "2) General Information -> Cover Image",
         "   cover-image-1024x576.png  (1024x576 PNG, 16:9)",
+        "   Plain Absolverdle green + faint tiled triangle texture, with title, icon and tiles on top.",
         "",
         "3) General Information -> Banner",
         "   banner-680x240.png  (680x240 PNG, 17:6)",
+        "   Plain Absolverdle green + faint tiled triangle texture, with title, icon and tiles on top.",
         "",
         "4) Activities -> Assets -> Cover Art",
         "   activity-cover-art-1024x576.png  (1024x576 PNG, 16:9)",
+        "   Plain Absolverdle green + faint tiled triangle texture, with centred title, icon and chips on top.",
         "",
         "5) Activities -> Assets -> Background",
         "   activity-background-1024x576.png  (1024x576 PNG, 16:9)",
-        "   Plain Absolverdle green with a faint tiled triangle texture overlay",
-        "   (same texture treatment as the Draw a Match site). No busy art, so the UI overlays cleanly.",
+        "   Plain Absolverdle green + faint tiled triangle texture only (no text or art), so the UI overlays cleanly.",
         "",
+        "All images share the same plain green + faint triangle texture background (same texture",
+        "treatment as the Draw a Match site).",
         "Optional: Activities -> Assets -> Video Preview (640x360 MP4, max 0.5 MB, <= 10 s).",
         "That one must be a short screen recording of the Activity and is not included here.",
         "",
@@ -440,14 +423,11 @@ def zip_assets() -> None:
 
 
 def main() -> None:
-    if not HERO_PATH.exists():
-        raise SystemExit(f"Missing hero art: {HERO_PATH}. Generate assets/discord/source-hero.webp first.")
     OUT.mkdir(parents=True, exist_ok=True)
-    hero = Image.open(HERO_PATH).convert("RGB")
     make_app_icon()
-    make_cover_image(hero)
-    make_banner(hero)
-    make_activity_cover(hero)
+    make_cover_image()
+    make_banner()
+    make_activity_cover()
     make_activity_background()
     write_readme()
     zip_assets()

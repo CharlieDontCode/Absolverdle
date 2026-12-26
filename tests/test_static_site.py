@@ -270,6 +270,12 @@ class StaticSiteFilesTests(unittest.TestCase):
             spread = max(pixels) - min(pixels)
             self.assertLess(mean, 70)
             self.assertLess(spread, 60)
+            bg_corner = im.convert("RGB").getpixel((8, 8))
+        # Cover, Banner and Activity Cover Art share the exact same plain textured background
+        # (corner pixel matches) with their texts/icons/tiles layered on top.
+        for name in ("cover-image-1024x576.png", "banner-680x240.png", "activity-cover-art-1024x576.png"):
+            with Image.open(art_dir / name) as im:
+                self.assertEqual(im.convert("RGB").getpixel((8, 8)), bg_corner, f"{name} does not share the plain background")
 
     def test_docs_cover_setup_verification_and_group_results(self):
         setup = (ROOT / "docs" / "DISCORD_SETUP.md").read_text(encoding="utf-8")

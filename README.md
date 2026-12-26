@@ -93,10 +93,10 @@ Full steps, portal copy, verification/Discovery details and the group-bot backen
 
 1. Create an app **Absolverdle** in the [Discord Developer Portal](https://discord.com/developers/applications); upload the art from `assets/discord/` (also zipped as `Absolverdle_Discord_Art_Assets.zip`):
    - App Icon `app-icon-1024.png` (1024×1024)
-   - Cover Image `cover-image-1024x576.png` (1024×576)
-   - Banner `banner-680x240.png` (680×240)
-   - Activity Cover Art `activity-cover-art-1024x576.png` (1024×576)
-   - Activity Background `activity-background-1024x576.png` (1024×576) — plain Absolverdle green + faint triangle texture, no hero art.
+   - Cover Image `cover-image-1024x576.png` (1024×576) — plain green + faint triangle texture, with title/icon/tiles on top
+   - Banner `banner-680x240.png` (680×240) — plain green + faint triangle texture, with title/icon/tiles on top
+   - Activity Cover Art `activity-cover-art-1024x576.png` (1024×576) — plain green + faint triangle texture, with centred title/icon/chips on top
+   - Activity Background `activity-background-1024x576.png` (1024×576) — plain green + faint triangle texture only (no text/art)
 2. Enable **Guild Install + User Install**; add Redirect URI `https://127.0.0.1`.
 3. Put the numeric Application ID in `config.js` as `DISCORD_CLIENT_ID` and push.
 4. Enable **Activities** and supported platforms; set **URL Mapping** `/` → `charliedontcode.github.io/Absolverdle/` (no `https://`; capital A in `Absolverdle` matters). Keep the default **Launch** Entry Point.
@@ -110,7 +110,7 @@ Full steps, portal copy, verification/Discovery details and the group-bot backen
 
 ### Background texture
 
-The site body, studio, privacy/terms pages and the Discord Activity background all use a plain deep green base (`#12231b`) with the same **faint tiled triangle overlay** (`assets/pattern-triangles.webp`, tiled at 560 px, with a ~92–96% dark-green gradient wash) as the Draw a Match site. `tools/make_discord_art.py` generates the 1024×576 Activity background with the same treatment (no busy hero art).
+The site body, studio, privacy/terms pages and all the Discord portal images (Cover Image, Banner, Activity Cover Art, Activity Background) use a plain deep green base (`#12231b`) with the same **faint tiled triangle overlay** (`assets/pattern-triangles.webp`, tiled at 560 px, screen-blended at ~8.5% with a subtle glow and vignette) as the Draw a Match site. The Cover Image, Banner and Activity Cover Art place their texts, BOLV icon and tiles on top; the Activity Background has no text/art so Discord's UI overlays cleanly. `tools/make_discord_art.py` generates the 1024×576 Activity background with the same treatment.
 
 ---
 
