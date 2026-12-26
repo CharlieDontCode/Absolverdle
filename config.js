@@ -19,7 +19,7 @@
  * URL in the Group Results dialog for local testing instead.
  */
 window.ABSOLDERDLE_CONFIG = {
-  DISCORD_CLIENT_ID: "",
+  DISCORD_CLIENT_ID: "1586276836936261735",
   DAILY_START_DATE: "2026-12-01",
   GROUP_WEBHOOK_URL: ""
 };
