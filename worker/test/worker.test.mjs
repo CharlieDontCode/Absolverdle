@@ -23,7 +23,6 @@ import worker, {
   verifyDiscordSignature,
   handleFetch,
 } from "../src/worker.js";
-import { renderResultCard, cardDimensions, encodePng } from "../src/card.js";
 import {
   DAILY_START_DATE,
   dailyEntry,
@@ -41,6 +40,7 @@ const MIGRATION = readFileSync(path.join(ROOT, "worker", "migrations", "0001_ini
 const BOT_TOKEN = "test-bot-token";
 const MOCK_AVATAR_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const CLIENT_ID = "1586276836936261735";
+
 
 /* --------------------------------------------------------------- D1 adapter */
 
@@ -269,6 +269,10 @@ function jsonRequest(method, url, { body, token, origin = "https://charliedontco
 }
 
 async function call(env, method, url, opts = {}) {
+  // Most API tests post a valid card PNG; explicit invalid/missing values are preserved.
+  if (method === "POST" && /\/api\/result$/.test(url) && opts.body && typeof opts.body === "object" && !("card_png_base64" in opts.body)) {
+    opts = { ...opts, body: { ...opts.body, card_png_base64: MOCK_AVATAR_PNG.toString("base64") } };
+  }
   const res = await worker.fetch(jsonRequest(method, url, opts), env);
   const text = await res.text();
   let data = null;
@@ -320,45 +324,6 @@ function slashPayload(subcommand, options, { guildId = "111111111111111111", use
 
 /* ------------------------------------------------------------------ tests */
 
-test("card renderer encodes valid PNGs with expected single and group dimensions", async () => {
-  assert.deepEqual(cardDimensions(1), { width: 896, height: 864, logicalWidth: 448, logicalHeight: 432, count: 1 });
-  assert.deepEqual(cardDimensions(3), { width: 2000, height: 864, logicalWidth: 1000, logicalHeight: 432, count: 3 });
-  const single = await renderResultCard({
-    title: "Absolverdle No. 26",
-    length: 5,
-    players: [{
-      id: "1",
-      name: "Alpha",
-      rows: [["gray", "yellow", "gray", "gray", "green"]],
-      won: true,
-      guessesUsed: 1,
-      streak: 4,
-    }],
-  });
-  assert.equal(single.width, 896);
-  assert.equal(single.height, 864);
-  assert.ok(single.png.length > 5000, `single PNG too small: ${single.png.length}`);
-  assert.deepEqual(Array.from(single.png.slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
-  // IHDR width/height big-endian at bytes 16..24.
-  const view = new DataView(single.png.buffer, single.png.byteOffset, single.png.byteLength);
-  assert.equal(view.getUint32(16), 896);
-  assert.equal(view.getUint32(20), 864);
-
-  const tiny = await encodePng(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]));
-  assert.deepEqual(Array.from(tiny.slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
-
-  const group = await renderResultCard({
-    title: "Absolverdle No. 26",
-    length: 6,
-    players: [
-      { id: "1", name: "A very long display name that gets truncated", rows: Array.from({ length: 6 }, () => Array(6).fill("gray")), won: false, guessesUsed: 6 },
-      { id: "2", name: "Bravo", rows: [Array(6).fill("green")], won: true, guessesUsed: 1 },
-      { id: "3", name: "Charlie", rows: [Array(6).fill("yellow")], won: true, guessesUsed: 2 },
-    ],
-  });
-  assert.equal(group.width, 2000);
-  assert.equal(group.height, 864);
-});
 
 test("worker daily words and scoring match the static game engine", async () => {
   // Load the frontend word list and pure game engine without a browser.
@@ -528,7 +493,7 @@ test("guild status, preferences, and result share flow are per guild and idempot
     assert.equal(post1.payload.components[0].components[0].url, `https://discord.com/activities/${CLIENT_ID}`);
     assert.deepEqual(post1.payload.allowed_mentions, { parse: [], users: ["100000000000000001"] });
     assert.equal(post1.payload.embeds[0].image.url, "attachment://absolverdle-result.png");
-    assert.ok(post1.rawBytes > 5000, "result PNG attachment looks missing");
+    assert.ok(post1.rawBytes > 500, "result PNG attachment looks missing");
 
     // Same player shares again (e.g. after switching lengths/returning) -> edits the same message.
     const again = await call(env, "POST", "https://bot.example/api/result", {

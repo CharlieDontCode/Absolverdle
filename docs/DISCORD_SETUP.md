@@ -181,7 +181,7 @@ possible from a static site:
 | `Wordle ✔ APP` sender + app avatar | **Application-owned webhook** or bot user belonging to the verified app | ❌ Needs backend/bot token |
 | “CHARLIE and 2 others are playing” / “Your group is on a 14 day streak! 🔥 Here are yesterday's results:” | Bot reads shared group state (who is in the group, daily streak) from a database and edits one shared message | ❌ Needs backend + database + daily job |
 | `🥳 3/6: @CHARLIE` mentions | Bot/webhook content with user IDs; bot can mention group members | ❌ Needs backend/bot (webhooks can't safely read group membership) |
-| Custom results image (3 player cards, avatars, colored grids, “Wordle No. 2015”) | Server renders PNG per group and uploads it as an attachment (`attachment://...`) | ✅ Client-side Canvas generator here for one player (`Save image`) and a 3-player demo card (`Group results`) |
+| Custom results image (3 player cards, avatars, colored grids, “Wordle No. 2015”) | Activity renders PNG per group (Canvas, Baloo 2 + current Discord avatars) and uploads it; the Worker posts it as an attachment (`attachment://...`) | ✅ Client-side Canvas generator here for one player (`Save image`) and a 3-player demo card (`Group results`) |
 | Blue **“Play now!”** button | Link button component or Entry Point button that sends `LAUNCH_ACTIVITY` | ✅ Link button to `https://discord.com/activities/<Application ID>` via webhook works for a static snapshot; interactive launch buttons need an Interactions Endpoint |
 
 ### 4.1 What is already working in this repo
@@ -252,15 +252,15 @@ message, players and streak.
   guesses server-side against the same deterministic daily answer order as
   `static/game.js` (regenerate `worker/src/word-data.js` with
   `python tools/build_worker_data.py` if you edit the curated word list).
-- It stores each player's latest Daily result in D1, renders a server-side PNG
-  result card (single player 896×864, up to 3 players 2000×864; initial badges
-  instead of remote avatars), and posts or edits **one message per server +
-  puzzle + length** in that server's configured channel with the bot token.
-  Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
+- It stores each player's latest Daily result in D1. The Activity renders the
+  3-player Wordle-style PNG group card locally with the app's own Canvas renderer
+  (Baloo 2 font + current Discord avatars) and uploads it with the result. The
+  Worker validates the PNG signature and size, then posts or edits **one message
+  per server + puzzle + length** in that server's configured channel with the bot
+  token. Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
+  No image rendering runs on the Worker, so it stays comfortably within the
+  Cloudflare Workers Free plan's CPU limit.
 - No bot token or client secret is in the static site. Only `DISCORD_BOT_TOKEN` is a Worker/GitHub Actions secret. The Discord **Public Key** (`DISCORD_PUBLIC_KEY`) and **D1 database ID** are committed in `worker/wrangler.toml` (both are public identifiers, not secrets). `config.js` holds only the public Worker URL (`BOT_API_URL`) and optional install URL (`BOT_INSTALL_URL`).
-  `DISCORD_PUBLIC_KEY` live only as Worker/GitHub secrets. `config.js` holds only
-  the public Worker URL (`BOT_API_URL`) and optional install URL
-  (`BOT_INSTALL_URL`).
 
 #### Files
 
@@ -269,12 +269,11 @@ message, players and streak.
   `/api/result`, and scheduled cleanup.
 - `worker/src/words.js`, `worker/src/word-data.js` — puzzle dates, daily order,
   scoring, result validation and curated answers.
-- `worker/src/card.js` — dependency-free server-side PNG result-card renderer.
 - `worker/migrations/0001_init.sql` — D1 tables `guild_settings`, `results`,
   `messages`, `user_prefs`.
-- `worker/test/worker.test.mjs` — Node test suite (card PNG, word parity with the
+- `worker/test/worker.test.mjs` — Node test suite (result upload validation, word parity with the
   browser game, API/interaction flows using a local SQLite D1 adapter and a mock
-  Discord REST server). Run `cd worker && node --test test/worker.test.mjs   # or: npm test` (or `npm test`).
+  Discord REST server). Run `cd worker && npm test` (or `node --test test/worker.test.mjs`).
 - `.github/workflows/deploy-worker.yml` and
   `tools/register_discord_commands.py` — deploy, migrate and register commands.
 

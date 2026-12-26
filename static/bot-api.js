@@ -63,7 +63,7 @@ export function resultShareKey(puzzleNo, length) {
  * game. Only the guessed words are sent — the server computes tile scores and
  * validates the result against the deterministic Daily answer.
  */
-export function buildResultRequest({ guildId, game, difficulty = "normal" }) {
+export function buildResultRequest({ guildId, game, difficulty = "normal", cardPngBase64 = "", cardWidth = 0, cardHeight = 0 }) {
   const gid = normalizeGuildId(guildId);
   if (!gid) throw new Error("Server sharing is only available inside a Discord server.");
   if (!game || !game.finished || game.mode !== "daily") {
@@ -87,6 +87,9 @@ export function buildResultRequest({ guildId, game, difficulty = "normal" }) {
     gave_up: gaveUp,
     difficulty: difficulty === "hard" ? "hard" : "normal",
     hint_level: hintLevel,
+    card_png_base64: String(cardPngBase64 || ""),
+    card_width: Math.max(0, Math.floor(Number(cardWidth) || 0)),
+    card_height: Math.max(0, Math.floor(Number(cardHeight) || 0)),
   };
 }
 
@@ -127,7 +130,7 @@ async function botFetch(apiUrl, path, { method = "GET", token = "", body = null 
 }
 
 /** Fetch this server's sharing configuration and the player's preferences. */
-export function getGuildStatus(apiUrl, guildId, token) {
+export function getGuildStatus(apiUrl, guildId, token, length = null) {
   const gid = normalizeGuildId(guildId);
   if (!gid) {
     const err = new Error("Server sharing is only available inside a Discord server.");
@@ -135,7 +138,9 @@ export function getGuildStatus(apiUrl, guildId, token) {
     err.status = 0;
     return Promise.reject(err);
   }
-  return botFetch(apiUrl, `/api/guild/status?guild_id=${encodeURIComponent(gid)}`, { method: "GET", token });
+  const len = Number(length);
+  const lengthQuery = len === 5 || len === 6 ? `&length=${len}` : "";
+  return botFetch(apiUrl, `/api/guild/status?guild_id=${encodeURIComponent(gid)}${lengthQuery}`, { method: "GET", token });
 }
 
 /** Turn this player's auto-share opt-in on/off for the current server. */
@@ -182,8 +187,14 @@ export function describeShareError(err) {
   if (code === "rate_limited" || status === 429) {
     return "Slow down a moment — Discord is rate limiting sharing. Try again shortly.";
   }
-  if (code === "discord_error" || status === 502) {
+  if (code === "invalid_card") {
+    return (err && err.message) || "The result card image couldn't be prepared. Reload Absolverdle and try again.";
+  }
+  if (code === "discord_error") {
     return "Absolverdle couldn't post to this server's results channel. Ask a server admin to check the bot's channel permissions.";
+  }
+  if (code === "membership_check_failed" || status === 502) {
+    return (err && err.message) || "Discord couldn't verify your server membership. Reopen Absolverdle and try again.";
   }
   if (code === "network_error") {
     return "Couldn't reach the Absolverdle bot backend. Check your connection and try again.";
@@ -239,4 +250,15 @@ export function resolveBotApiBase({ configuredUrl, metaUrl, hostname, origin, pr
     if (proxyOrigin) return `${proxyOrigin}${prefix.startsWith("/") ? prefix : `/${prefix}`}`;
   }
   return normalizeBotApiUrl(configuredUrl) || normalizeBotApiUrl(metaUrl);
+}
+
+/** Convert a PNG Blob (canvas.toBlob) into base64 for the Worker upload. */
+export async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
 }

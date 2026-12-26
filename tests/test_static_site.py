@@ -301,7 +301,6 @@ class StaticSiteFilesTests(unittest.TestCase):
             "worker/src/worker.js",
             "worker/src/words.js",
             "worker/src/word-data.js",
-            "worker/src/card.js",
             "worker/migrations/0001_init.sql",
             "worker/wrangler.toml",
             "worker/package.json",
@@ -326,6 +325,7 @@ class StaticSiteFilesTests(unittest.TestCase):
         bot_js = (ROOT / "static" / "bot-api.js").read_text(encoding="utf-8")
         for needle in (
             "normalizeBotApiUrl",
+            "blobToBase64",
             "BOT_PROXY_PREFIX",
             "resolveBotApiBase",
             "normalizeInstallUrl",
@@ -345,6 +345,8 @@ class StaticSiteFilesTests(unittest.TestCase):
             "resolveBotApiBase",
             "botConfigured",
             "shareCurrentResultToServer",
+            "sharedCardPlayersFor",
+            "cardPngBase64",
             "refreshGuildStatus",
             "updateServerPanel",
             "onServerAutoShareChange",
@@ -382,6 +384,8 @@ class StaticSiteFilesTests(unittest.TestCase):
             "allowed_mentions",
             "buildMessageForm",
             "shareResultToDiscord",
+            "decodeCardPng",
+            "card_png_base64",
         ):
             self.assertIn(needle, worker_js)
         # The bot token is read only from Worker secrets and never appears in the static frontend.

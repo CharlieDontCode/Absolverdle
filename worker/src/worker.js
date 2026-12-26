@@ -29,12 +29,11 @@ import {
   formatDateLabel,
   wordCount,
 } from "./words.js";
-import { renderResultCard } from "./card.js";
 
 const MANAGE_GUILD_BIT = 1n << 5n; // MANAGE_GUILD (Manage Server) = 32
 const EPHEMERAL = 64;
-const MAX_BODY_BYTES = 32 * 1024;
-const MAX_CARD_PLAYERS = 3;
+const MAX_BODY_BYTES = 3 * 1024 * 1024;
+const MAX_CARD_BYTES = 2 * 1024 * 1024;
 const MAX_LISTED_PLAYERS = 15;
 
 /* --------------------------------------------------------------- errors/http */
@@ -289,6 +288,32 @@ function buildBotMessagePayload({ players, puzzleNo, length, dateLabel, streak, 
   };
 }
 
+const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+
+function decodeBase64Bytes(value) {
+  const clean = String(value || "")
+    .replace(/^data:image\/png;base64,/i, "")
+    .replace(/\s+/g, "");
+  if (!clean || clean.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return null;
+  try {
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function decodeCardPng(body) {
+  const bytes = decodeBase64Bytes(body && body.card_png_base64);
+  if (!bytes || bytes.length < 64 || bytes.length > MAX_CARD_BYTES) return null;
+  for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
+    if (bytes[i] !== PNG_SIGNATURE[i]) return null;
+  }
+  return bytes;
+}
+
 function buildMessageForm(payload, png) {
   const form = new FormData();
   form.append("payload_json", JSON.stringify(payload));
@@ -339,7 +364,7 @@ function isUnknownMessage(res) {
  * Store one player's validated Daily result and post/edit the single shared
  * group message for that server + puzzle + word length.
  */
-async function shareResultToDiscord(env, { guild, user, today, length, validated, difficulty, hintLevel, gaveUp, now }) {
+async function shareResultToDiscord(env, { guild, user, today, length, validated, difficulty, hintLevel, gaveUp, now, cardPng, cardWidth, cardHeight }) {
   const nowIso = now.toISOString();
   await env.DB.prepare(
     `INSERT INTO results
@@ -388,23 +413,6 @@ async function shareResultToDiscord(env, { guild, user, today, length, validated
   const players = allRes.results || [];
   if (!players.length) throw new Error("No results were stored for this round.");
 
-  const cardPlayers = players.slice(0, MAX_CARD_PLAYERS).map((row) => ({
-    id: `discord:${row.user_id}`,
-    name: row.display_name || "Player",
-    avatarUrl: row.avatar_url || null,
-    status: Number(row.won) === 1 ? "won" : "lost",
-    won: Number(row.won) === 1,
-    finished: true,
-    scoreLabel: scoreLabelFor(row),
-    guessesUsed: Number(row.guesses_used),
-    rows: safeJsonArray(row.rows_json),
-    length,
-  }));
-  const card = await renderResultCard({
-    title: `Absolverdle No. ${today.puzzleNo}`,
-    players: cardPlayers,
-    length,
-  });
   const streak = await computeGuildStreak(env, guild.guild_id, length, today.puzzleNo);
   const payload = buildBotMessagePayload({
     players,
@@ -427,7 +435,7 @@ async function shareResultToDiscord(env, { guild, user, today, length, validated
       channelId: guild.channel_id,
       messageId: existing.message_id,
       payload,
-      png: card.png,
+      png: cardPng,
     });
     if (res.ok && res.data && res.data.id) {
       messageId = String(res.data.id);
@@ -451,7 +459,7 @@ async function shareResultToDiscord(env, { guild, user, today, length, validated
       method: "POST",
       channelId: guild.channel_id,
       payload,
-      png: card.png,
+      png: cardPng,
     });
     if (!res.ok || !res.data || !res.data.id) throw discordErrorFrom(res, "Could not post the results message.");
     messageId = String(res.data.id);
@@ -477,8 +485,8 @@ async function shareResultToDiscord(env, { guild, user, today, length, validated
     won: validated.won,
     guessesUsed: validated.guessesUsed,
     scoreLabel: validated.won ? `${validated.guessesUsed}/6` : "X/6",
-    cardWidth: card.width,
-    cardHeight: card.height,
+    cardWidth,
+    cardHeight,
   };
 }
 
@@ -505,6 +513,8 @@ async function apiGuildStatus(request, env, url) {
   if (!(await isGuildMember(env, auth.token, guildId))) {
     throw new HttpError(403, "You are not a member of that Discord server.", "not_in_guild");
   }
+  const lengthParam = Number(url.searchParams.get("length"));
+  const length = SUPPORTED_LENGTHS.includes(lengthParam) ? lengthParam : null;
   const row = await loadGuild(env, guildId);
   const configured = Boolean(row && Number(row.enabled) === 1 && row.channel_id);
   const pref = await loadAutoShare(env, guildId, auth.user.id);
@@ -518,6 +528,25 @@ async function apiGuildStatus(request, env, url) {
   for (const r of countRes.results || []) {
     if (r.length === 5 || r.length === 6) counts[String(r.length)] = Number(r.count) || 0;
   }
+  let players = [];
+  if (length) {
+    const listRes = await env.DB.prepare(
+      "SELECT user_id, display_name, avatar_url, rows_json, won, guesses_used, length " +
+        "FROM results WHERE guild_id = ? AND puzzle_no = ? AND length = ? " +
+        "ORDER BY won DESC, guesses_used ASC, updated_at ASC, user_id ASC LIMIT 20"
+    )
+      .bind(guildId, today.puzzleNo, length)
+      .all();
+    players = (listRes.results || []).map((r) => ({
+      user_id: r.user_id,
+      name: r.display_name || "Player",
+      avatar_url: r.avatar_url || null,
+      rows: safeJsonArray(r.rows_json),
+      won: Number(r.won) === 1,
+      guesses_used: Number(r.guesses_used) || 0,
+      length: Number(r.length) === 6 ? 6 : 5,
+    }));
+  }
   return json({
     ok: true,
     guild_id: guildId,
@@ -526,6 +555,8 @@ async function apiGuildStatus(request, env, url) {
     channel_id: configured ? row.channel_id : null,
     channel_name: configured ? row.channel_name || null : null,
     auto_share: pref,
+    length,
+    players,
     today: { puzzle_no: today.puzzleNo, date: today.date, counts },
   });
 }
@@ -592,6 +623,12 @@ async function apiResult(request, env) {
 
   const difficulty = body.difficulty === "hard" ? "hard" : "normal";
   const hintLevel = Math.max(0, Math.min(2, Math.floor(Number(body.hint_level) || 0)));
+  const cardPng = decodeCardPng(body);
+  if (!cardPng) {
+    throw new HttpError(400, "The result card image is missing or invalid. Reload Absolverdle and try again.", "invalid_card");
+  }
+  const cardWidth = Math.max(0, Math.floor(Number(body.card_width) || 0)) || null;
+  const cardHeight = Math.max(0, Math.floor(Number(body.card_height) || 0)) || null;
   let share;
   try {
     share = await shareResultToDiscord(env, {
@@ -604,6 +641,9 @@ async function apiResult(request, env) {
       hintLevel,
       gaveUp: Boolean(body.gave_up),
       now: new Date(),
+      cardPng,
+      cardWidth,
+      cardHeight,
     });
   } catch (err) {
     if (err instanceof DiscordPostError) {

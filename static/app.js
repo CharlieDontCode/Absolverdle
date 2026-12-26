@@ -34,6 +34,7 @@ import {
   normalizeDiscordToken,
   resultShareKey,
   buildResultRequest,
+  blobToBase64,
   getGuildStatus,
   setServerAutoShare,
   shareResultToServer,
@@ -1836,7 +1837,7 @@ async function refreshGuildStatus() {
   state.guildStatusLoading = true;
   updateServerPanel();
   try {
-    const status = await getGuildStatus(state.config.bot_api_url, state.guildId, state.discordToken);
+    const status = await getGuildStatus(state.config.bot_api_url, state.guildId, state.discordToken, currentLength());
     state.guildStatus = status;
     state.guildStatusError = null;
   } catch (err) {
@@ -1848,6 +1849,40 @@ async function refreshGuildStatus() {
     maybeAutoShareCurrentResult();
   }
   return state.guildStatus;
+}
+
+/** Build up to three player cards for this server's result image from the
+ *  stored Daily results plus the current player's fresh result. */
+function sharedCardPlayersFor(game, existingPlayers = []) {
+  const current = playerFromGame({ user: state.user, game, stats: state.stats });
+  const discordId = state.mode === "discord" && state.user && String(state.user.id).startsWith("discord:")
+    ? String(state.user.id).slice("discord:".length)
+    : String(current.id);
+  const length = Number(game.word_length) === 6 ? 6 : 5;
+  const byId = new Map();
+  for (const row of Array.isArray(existingPlayers) ? existingPlayers : []) {
+    if (!row || !row.user_id) continue;
+    const id = String(row.user_id);
+    const guesses = Number(row.guesses_used) || 0;
+    const won = Boolean(row.won);
+    byId.set(id, {
+      id,
+      name: row.name || "Player",
+      avatarUrl: row.avatar_url || null,
+      streak: 0,
+      status: won ? "won" : "lost",
+      won,
+      finished: true,
+      scoreLabel: won ? `${guesses}/6` : "X/6",
+      guessesUsed: guesses,
+      rows: Array.isArray(row.rows) ? row.rows : [],
+      length: Number(row.length) === 6 ? 6 : 5,
+    });
+  }
+  byId.set(discordId, { ...current, id: discordId, length });
+  return Array.from(byId.values())
+    .sort((a, b) => (Number(b.won) - Number(a.won)) || (a.guessesUsed - b.guessesUsed) || String(a.name).localeCompare(String(b.name)))
+    .slice(0, 3);
 }
 
 /** Share the finished Daily result to the results channel of the Discord server
@@ -1878,7 +1913,31 @@ async function shareCurrentResultToServer({ automatic = false } = {}) {
   }
   renderResult();
   try {
-    const payload = buildResultRequest({ guildId: state.guildId, game, difficulty: state.difficulty });
+    const status = await getGuildStatus(state.config.bot_api_url, state.guildId, state.discordToken, game.word_length);
+    state.guildStatus = status;
+    state.guildStatusError = null;
+    updateServerPanel();
+    if (automatic && (!status || !status.configured || !status.auto_share)) {
+      state.botAutoFailedKey = key;
+      return false;
+    }
+    const players = sharedCardPlayersFor(game, status && status.players);
+    const canvas = document.createElement("canvas");
+    await renderGroupCard(canvas, {
+      title: `Absolverdle No. ${game.puzzle_no}`,
+      players,
+      length: game.word_length,
+    });
+    const blob = await canvasToBlob(canvas);
+    const cardPngBase64 = await blobToBase64(blob);
+    const payload = buildResultRequest({
+      guildId: state.guildId,
+      game,
+      difficulty: state.difficulty,
+      cardPngBase64,
+      cardWidth: canvas.width,
+      cardHeight: canvas.height,
+    });
     const res = await shareResultToServer(state.config.bot_api_url, state.discordToken, payload);
     markBotSharePosted(key);
     state.botAutoFailedKey = null;
