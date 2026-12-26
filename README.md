@@ -18,19 +18,20 @@ A Wordle-style **Absolver word game built as a Discord Activity**, running as a 
 | **5- and 6-letter modes** | 110 curated 5-letter + 111 curated 6-letter Absolver words (`bolver` is in the 6-letter list). Switch with the `5 letters / 6 letters` toggle. |
 | **Daily puzzles** | One deterministic puzzle per UTC day for each length, the same for every player (`DAILY_START_DATE` in `config.js`, currently `2026-12-01` → Daily #1). Daily stats and streaks are tracked separately per length. |
 | **Archive** | Replay any past Daily puzzle from the Archive dialog (25 puzzles at launch, grows one per day). Archive rounds are saved but don't change daily stats or streaks. |
-| **Free play** | Unlimited random rounds for either length; not counted in daily stats. |
+| **Free play (hidden easter egg)** | Hidden by default so Daily + Archive drive retention. While playing, type **`kkkkk`** and press **Enter** to unlock and open Free play (the button then stays available in this browser). Free play rounds never affect daily stats. |
 | **Normal mode (default)** | Guesses may be curated Absolverdle words **or** ordinary English words: the **Wordle allowed-guess list** (14,855 five-letter words) and a **6-letter English dictionary** (29,874 words). Answers are always curated Absolverdle words. |
 | **Hard Mode** | The original rule set: guesses must be in the curated Absolverdle list for that length. Toggle at any time with the `Normal / Hard Mode` button; saved per player. |
 | **Guess-based hints** | Free and optional: at **guess 3** you can reveal the **category only**; at the **final guess (6)** you can reveal the **category + full description**. |
-| **Stats** | Daily Played, Win %, current streak, max streak and guess distribution per length, stored in the browser's `localStorage`. |
-| **Result cards** | Win/loss overlay with category + description, **Copy result** emoji grid, **Save image** custom PNG card, and a context-aware primary button (Free play / Play again / Back to today). |
-| **Group results (static demo)** | Wordle-style custom result image with three player cards (you + sample players), downloadable PNG, and optional posting to a Discord channel via an incoming webhook with a blue **Play now!** link button. |
+| **Stats tab** | Daily Played, Win %, current streak, max streak and guess distribution per length live in a separate **Stats** tab (top bar), with a 5/6-letter switch, hint schedule and quick guide. No sidebar crowds the game board on desktop or mobile. |
+| **Result cards** | Win/loss popup with category + description, **View stats**, **Copy result** emoji grid, and a close **×** button so players can hide the popup and inspect their guessed rows, then reopen it with **View result**. **Save image** (PNG download) is offered on the standalone/demo site only — downloads don’t work inside the Discord Activity iframe, so that button is hidden in Discord. Primary button: View stats (Daily) / Back to today (Archive) / Play again (unlocked Free play). |
+| **Automatic result sharing** | When a webhook URL is configured (`GROUP_WEBHOOK_URL` in `config.js`, or pasted in Group results and saved in the browser), finishing today’s Daily automatically posts the player’s result with a generated single-player image + **Play now!** button, mentioning the Discord player. Anti-duplicate tracking ensures each Daily (per length) shares once; the **Auto-share my Daily result** switch in Group results turns it off. Archive/Free play are not auto-shared. |
+| **Group results dialog (static demo)** | Wordle-style custom result image with three player cards (you + sample players), PNG download (demo site only), and posting a demo snapshot to a Discord channel via webhook with a blue **Play now!** link button. |
 | **Demo Lab / word manager** | `studio.html`: add custom 5/6-letter words with category and description (validated: length, letters, duplicates, no answer in description), test them immediately in the game, search/filter the full list, delete/reset, peek at today's answers, and export a drop-in `wordlists.js` or CSV. |
 | **Discord Activity** | Embedded App SDK + OAuth2 Authorization Code with **PKCE** (S256), exchanged directly with Discord. Set `DISCORD_CLIENT_ID` in `config.js`; no client secret is ever shipped. |
 
 The earlier bot/slash-command interface is gone. Everything runs in the browser, so hosting is free on GitHub Pages.
 
-> **Group-results honesty:** a static site cannot post as a verified `✔ APP` bot or auto-update one shared group message with mentions/daily streaks. The **Group results** dialog posts a one-time snapshot via a webhook (configured with your own webhook URL, stored only in your browser) and generates the custom image client-side. The full Wordle-style setup — bot/backend, shared storage, daily cron, server image rendering, Play now! entry point and Discord verification — is documented step by step in [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md).
+> **Auto-share honesty:** automatic sharing posts one generated-image snapshot per player/result through a Discord incoming webhook (that is the only zero-server way). A channel webhook URL placed in `config.js` is public — use a dedicated channel webhook, and remember a static site cannot post as a verified `✔ APP` bot or merge all players into one shared, auto-updating group card. The full Wordle-style setup — bot/backend, shared storage, daily cron, server image rendering, Play now! entry point and Discord verification — is documented step by step in [`docs/DISCORD_SETUP.md`](docs/DISCORD_SETUP.md).
 
 | Gameplay with hints | Result card | Group results preview |
 | --- | --- | --- |
@@ -100,19 +101,34 @@ Full steps, portal copy, verification/Discovery details and the group-bot backen
 2. Enable **Guild Install + User Install**; add Redirect URI `https://127.0.0.1`.
 3. Put the numeric Application ID in `config.js` as `DISCORD_CLIENT_ID` and push.
 4. Enable **Activities** and supported platforms; set **URL Mapping** `/` → `charliedontcode.github.io/Absolverdle/` (no `https://`; capital A in `Absolverdle` matters). Keep the default **Launch** Entry Point.
-5. **Rich Presence:** live presence is set automatically inside Discord with `setActivity()` (`details: "Guessing an Absolver word"`, dynamic state like `Daily #26 · 5 letters`; scope `rpc.activities.write`). To make the portal's Rich Presence **Visualizer** preview match, set Activity type `Playing`, Details `Guessing an Absolver word`, and State (optional) e.g. `Daily & free puzzles`.
-6. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
-6. For **verification / `✔ APP` badge**: complete the portal's **App Verification** checklist (team owner identity check via Stripe, privacy/ToS URLs, support server, description, art), then use **Discovery → Discovery Status** to enable Discovery. Legal pages: `privacy.html` and `terms.html` (live at `https://charliedontcode.github.io/Absolverdle/privacy.html` and `/terms.html`).
-7. Note the three scopes requested inside the Activity are now `identify`, `guilds` and `rpc.activities.write` (update the privacy page wording if you want it listed there; OAuth consent will show the updated permission prompt).
+5. **Rich Presence:** live presence is set automatically inside Discord with `setActivity()` (`details: "Guessing an Absolver word"`, dynamic state like `Daily #26 · 5 letters` or `Archive #24 · 6 letters`; scope `rpc.activities.write`). To make the portal's Rich Presence **Visualizer** preview match, set Activity type `Playing`, Details `Guessing an Absolver word`, and State (optional) e.g. `Daily & free puzzles`.
+6. **Automatic result sharing (optional):** create a webhook in a private Discord channel (Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL) and put it in `config.js` as `GROUP_WEBHOOK_URL: "https://discord.com/api/webhooks/..."` so every signed-in Discord player auto-posts their Daily result image + mention + Play now! button. **The URL is public in `config.js`** — use a dedicated channel webhook and rotate it if abused. For local/guest testing, paste the URL into **Group results** (saved only in that browser). Turn auto-share off per browser with the **Auto-share my Daily result** checkbox.
+7. Launch from a voice channel's Activities shelf (Developer Mode on, app owner/team for unpublished builds).
+8. For **verification / `✔ APP` badge**: complete the portal's **App Verification** checklist (team owner identity check via Stripe, privacy/ToS URLs, support server, description, art), then use **Discovery → Discovery Status** to enable Discovery. Legal pages: `privacy.html` and `terms.html` (live at `https://charliedontcode.github.io/Absolverdle/privacy.html` and `/terms.html`).
+9. The three scopes requested inside the Activity are `identify`, `guilds` and `rpc.activities.write` (documented on the privacy page; OAuth consent shows the updated prompt).
+
+### Automatic result sharing
+
+- Finishing **today's Daily** (5- or 6-letter) while auto-share is on and a webhook URL is available triggers `maybeAutoShareCurrentResult()`: it renders a narrow single-player card (`448×432` logical → `896×864` PNG), posts it through the webhook with the player mention (inside Discord), score line, generated image attachment and **Play now!** link button, and shows “Result shared to Discord automatically ✓” on the result card.
+- Each Daily record is tracked in `localStorage` (`absolverdle.autoshare.posted.v1`) so reloading or revisiting the finished puzzle never double-posts. The preference lives in `absolverdle.autoshare.enabled.v1`.
+- Signed-in Discord players use a locally saved webhook first, otherwise `GROUP_WEBHOOK_URL` from `config.js`. Guest/demo sessions only auto-share when a webhook was explicitly saved in that browser via Group results — so anonymous visitors on the public demo site cannot spam a channel configured only in `config.js`.
+- Archive and Free play rounds are never auto-shared. Sharing posts one message per player result (snapshot), not a combined multi-player board.
 
 ### Group results / Play now! / custom image
 
-- **Implemented statically:** `static/group-results.js` — Canvas PNG generator (2× resolution, 1000×432 logical layout → 2000×864 output, 3 player cards with circular avatars/initials and colored 6-row grids), download, Discord-style preview modal, and incoming-webhook posting with generated image + link button **Play now!** (`https://discord.com/activities/<DISCORD_CLIENT_ID>`).
-- **Needs a backend/bot:** application-owned sender with `✔ APP`, live “N others are playing”, mentions, group streaks, one shared auto-updating message, scheduled daily summary, server-rendered images, interactive buttons. See section 4 of `docs/DISCORD_SETUP.md` for the data model, endpoints, free hosting options (e.g. Supabase Edge Functions + `pg_cron`, Cloudflare Workers + D1 + Cron) and checklist.
+- **Implemented statically:** `static/group-results.js` — Canvas PNG generator (2× resolution; 1000×432 logical → 2000×864 for a 3-player card, 448×432 → 896×864 for the single-player auto-share card), download, Discord-style preview modal, and incoming-webhook posting with generated image + link button **Play now!** (`https://discord.com/activities/<DISCORD_CLIENT_ID>`).
+- **Needs a backend/bot:** application-owned sender with `✔ APP`, live “N others are playing”, group streaks combined across players, one shared auto-updating message, scheduled daily summary, server-rendered images, interactive buttons. See section 4 of `docs/DISCORD_SETUP.md` for the data model, endpoints, free hosting options (e.g. Supabase Edge Functions + `pg_cron`, Cloudflare Workers + D1 + Cron) and checklist.
 
 ### Background texture
 
-The site body, studio, privacy/terms pages and all the Discord portal images (Cover Image, Banner, Activity Cover Art, Activity Background) use a plain deep green base (`#12231b`) with the same **faint tiled triangle overlay** (`assets/pattern-triangles.webp`, tiled at 560 px, screen-blended at ~8.5% with a subtle glow and vignette) as the Draw a Match site. The Cover Image, Banner and Activity Cover Art place their texts, BOLV icon and tiles on top; the Activity Background has no text/art so Discord's UI overlays cleanly. `tools/make_discord_art.py` generates the 1024×576 Activity background with the same treatment.
+The site, studio, privacy/terms pages and all the Discord portal images (Cover Image, Banner, Activity Cover Art, Activity Background) use a plain deep green base (`#12231b`) with the same **faint tiled triangle overlay** (`assets/pattern-triangles.webp`, tiled at 560 px, screen-blended at ~8.5% with a subtle glow and vignette) as the Draw a Match site. The background is attached to the root `<html>` canvas, so it fills the entire Discord Activity viewport and continues behind long/scrolling pages and mobile safe areas. The Cover Image, Banner and Activity Cover Art place their texts, BOLV icon and tiles on top; the Activity Background has no text/art so Discord's UI overlays cleanly. `tools/make_discord_art.py` generates all five images.
+
+### Mobile & short-screen compatibility
+
+- Top bar holds the **Play / Stats** tabs between the brand and the action icons; it collapses gracefully from desktop (3-column grid) to phones (flex row, icon-only user chip, optional icons hidden) down to 320 px wide without horizontal overflow.
+- Verified at 1180×760, 1170×600 (Discord-like short Activity), 980×680, 800×600, 768×1024, 390×844, 360×740 and 320×568. On short heights the tiles, keys, gaps and top bar tighten automatically; the game board, actions and keyboard fit without clipping. Stats content scrolls vertically while the triangle background spans the full page.
+- Uses `viewport-fit=cover` and `env(safe-area-inset-*)` padding for notched phones; touch targets are sized for mobile taps.
+- Inside Discord, file-download buttons (**Save image**, **Download card PNG**) are hidden because downloads don’t work in the Activity iframe; Copy result and automatic/webhook sharing still work.
 
 ---
 
@@ -154,9 +170,10 @@ Absolverdle/
 ### How the static game works
 
 - `GameStore` (in `static/game.js`) keeps a per-player profile in `localStorage` (`absolverdle.profile.v3.<uid>`): records for Daily/Archive (`daily:<length>:<puzzleNo>`) and Free (`free:<length>`), prefs (length, mode, archive puzzle, difficulty), daily stats per length.
+- The UI only exposes **Daily** and **Archive** by default. Free play is hidden for retention; typing `kkkkk` + Enter while playing unlocks it (persisted in `absolverdle.freeplay.unlocked.v1`) without touching the current round, and the Free play button then appears in the mode bar.
 - Daily answers are deterministic: each length's curated word list is shuffled once with a fixed seed; puzzle #N uses index `(N-1) % count`. Every UTC day increments N; earlier puzzles are the Archive.
 - Only **today's Daily** updates stats/streaks (per length). A streak continues only when yesterday's Daily for that length was also won; missing or losing a day resets it. Archive and Free play never affect daily stats.
-- Inside Discord, `app.js` uses the vendored Embedded App SDK (`ready → authorize with PKCE → token exchange → authenticate`), gets the user's name/avatar, and scopes profiles as `discord:<id>`. Outside Discord (or `?demo=1`) it uses the `guest` profile. Profiles and custom words live in the browser only.
+- Inside Discord, `app.js` uses the vendored Embedded App SDK (`ready → authorize with PKCE → token exchange → authenticate`), gets the user's name/avatar, sets Rich Presence and scopes profiles as `discord:<id>`. Outside Discord (or `?demo=1`) it uses the `guest` profile. Profiles and custom words live in the browser only.
 
 ---
 
@@ -169,10 +186,12 @@ python -m unittest discover -s tests -v
 - **`tests/test_wordlists.py`** — source data validation, workbook/Google Sheets/JSON/wordlists.js consistency, counts (110 five-letter + 111 six-letter), clues/descriptions don't contain the answer, `bolver` entry, workbook structure and embedded icon.
 - **`tests/test_static_site.py`** — static-site checks (relative paths, config has no secrets, PKCE-only, vendored SDK, guess dictionary counts, portal art dimensions/zip, legal pages, docs) plus headless-Chrome Playwright tests:
   - JS engine: scoring/duplicate handling, Normal vs Hard Mode validation (Wordle 5-letter and 6-letter dictionaries), custom words in Hard Mode, 5/6 daily determinism, hint schedule (category at guess 3, description at guess 6), daily streaks across simulated days, per-length stats, Archive status/list without stats changes, Free play, persistence;
-  - UI: guest Daily flow with Normal-only guess → Hard rejection → win, Save image download, Copy result, Free play, 6-letter Daily win, Archive modal + archive replay, Back to today, reload persistence, no console errors;
+  - UI: guest Daily flow with Normal-only guess → Hard rejection → win, Stats tab (5/6 toggle, View stats, Back to game), Save image download, Copy result, closable result popup + View result to review guesses, 6-letter Daily win, Archive modal + archive replay, Back to today, reload persistence, no console errors;
+  - Automatic sharing: mocked Discord webhook verifies one automatic POST of the generated PNG + payload + Play now! button on Daily finish, no duplicate after reload, and the auto-share toggle stopping 6-letter sharing;
+  - Easter egg: `kkkkk` + Enter opens hidden Free play without consuming a Daily guess, Give up/Play again in Free play works, stats stay untouched, unlock persists after reload;
   - Demo Lab: word validation (duplicate/spoiler), add custom word, custom word accepted in the game in Hard Mode, search/filter, downloads (updated `wordlists.js`, CSV), delete/reset;
-  - Group results dialog: canvas renders, PNG download, webhook input enables posting;
-  - Responsive layout at 1180×760, 980×680, 1024×600, 800×600, 498×746, 390×844, 360×740 (initial, 6-letter and Archive states) and Studio at 390 px.
+  - Group results dialog: canvas renders, PNG download, webhook input enables posting, auto-share toggle present;
+  - Responsive layout at 1180×760, 1170×600, 980×680, 800×600, 768×1024, 390×844, 360×740, 320×568 (Play, 6-letter, Archive, Stats tab, background on `<html>`, top-bar tabs not overlapping) and Studio at 390 px.
 
 Playwright is optional for running the static-only checks but required for all tests (`pip install -r requirements-dev.txt`; Chrome/Edge must be installed).
 

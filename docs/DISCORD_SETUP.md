@@ -21,12 +21,13 @@ Repo: **https://github.com/CharlieDontCode/Absolverdle**
 | 5-letter and 6-letter modes | ✅ 110 five-letter + 111 six-letter curated words |
 | Daily puzzles | ✅ One deterministic puzzle per UTC day for each length (`DAILY_START_DATE` in `config.js`) |
 | Archive (replay previous days) | ✅ Archive dialog; archive rounds don't affect daily stats/streaks |
-| Free play | ✅ Unlimited random rounds |
+| Free play (easter egg) | ✅ Hidden by default; type `kkkkk` + Enter while playing to unlock/open Free play (persisted per browser) |
 | Guess-based hints | ✅ Guess 3 reveals category only; guess 6 reveals category + full description |
-| Local player stats & streaks | ✅ Per-length daily stats in browser localStorage |
+| Local player stats & streaks | ✅ Separate **Stats** tab (5/6-letter switch); saved in browser localStorage |
 | Add words easily | ✅ `studio.html` Demo Lab → add/test words, export updated `wordlists.js` or CSV |
-| Custom result image | ✅ Canvas-generated PNG (`Save image` on a result; 3-player demo card in **Group results**) |
-| “Play now!” button + group result post | ⚠️ Static demo only: posts a **snapshot** through an incoming Discord webhook (link button + generated PNG) |
+| Custom result image | ✅ Canvas-generated PNG: single-player auto-share card (896×864) and 3-player demo card; **Save image**/download buttons appear on the standalone demo only (hidden in Discord, where downloads don't work) |
+| Automatic result sharing | ✅ With a webhook URL (`GROUP_WEBHOOK_URL` or saved locally), finishing today's Daily auto-posts the player mention + score + generated PNG + **Play now!** link button (once per Daily, toggle in Group results) |
+| “Play now!” button + group result post | ⚠️ Static webhook snapshot: posts a generated PNG + link button; toggle off with **Auto-share my Daily result** |
 | Verified `✔ APP` bot group message that auto-updates with mentions/streaks every day | ❌ Needs a backend/bot — see section 5 |
 
 ### Live demo site vs. Discord Activity
@@ -180,12 +181,27 @@ possible from a static site:
 
 ### 4.1 What is already working in this repo
 
+- **Automatic sharing:** with a webhook URL available, finishing today's Daily
+  (5- or 6-letter) automatically posts a snapshot for that player: mention (inside
+  Discord), result line, a **single-player** generated image (448×432 logical →
+  896×864 PNG) and the **Play now!** link button. The result card shows “Result
+  shared to Discord automatically ✓”. A posted-results record prevents duplicates
+  on reload; the **Auto-share my Daily result** switch disables it. Inside Discord
+  the webhook comes from a URL saved in the browser or `GROUP_WEBHOOK_URL` in
+  `config.js`; guest/demo sessions auto-share only when a webhook was saved
+  locally in the Group results dialog. Archive/Free play rounds never auto-share.
 - **Group results** icon (top bar, people icon) opens a dialog with a
   Wordle-style **custom image** preview (3 player cards: you, if you finished
-  today's Daily, plus two sample players), preview/demo clearly labelled.
-- **Download card PNG** / **Save image** on any result render the image on a
-  `<canvas>` at 2× resolution (2000×864) with the app's dark theme, circular
-  avatars (or colored initials as fallback) and colored tile grids.
+  today's Daily, plus two sample players), auto-share toggle, webhook input and
+  demo posting. **Download card PNG** is hidden inside Discord (downloads don't
+  work in the Activity iframe) and available on the standalone demo site.
+- Result popups have a close **×** button so players can hide the card and review
+  their guessed rows; **View result** brings the card back. The primary button is
+  **View stats** for Daily, **Back to today** for Archive and **Play again** for
+  the unlocked Free play mode.
+- **Download card PNG** / **Save image** render images on a `<canvas>` at 2×
+  resolution with the app's dark theme, circular avatars (or colored initials as
+  fallback) and colored tile grids.
 - Paste a Discord **incoming webhook URL** into Group results and click **Post
   demo to Discord**. The browser sends `POST https://discord.com/api/webhooks/...`
   with:
@@ -197,10 +213,13 @@ possible from a static site:
     markdown **Play now!** link.
   - CORS preflight for webhook `POST`/`PATCH` from GitHub Pages is allowed by
     Discord (verified).
-- **Limitations of this snapshot approach:** it posts once through the webhook's
-  configured name/avatar (no `✔ APP` badge unless the webhook is owned by the
-  app), doesn't mention real users, doesn't know who is currently playing, and
-  doesn't update itself. Treat it as the visual/interaction demo.
+- **Limitations of this webhook approach:** each message is a snapshot posted
+  through the webhook's configured name/avatar (no `✔ APP` badge unless the
+  webhook is owned by the app), it doesn't know who else is currently playing,
+  and it doesn't merge players into one auto-updating group card. Auto-share
+  posts once per player per Daily result. `GROUP_WEBHOOK_URL` in public
+  `config.js` is readable by anyone — use a dedicated channel webhook; for a
+  full Wordle-style group card see section 4.2.
 
 ### 4.2 What to set up for the full Wordle-style system
 
@@ -275,23 +294,35 @@ On the live demo site (`https://charliedontcode.github.io/Absolverdle/`):
 2. **5 vs 6 letters:** use the `5 letters / 6 letters` segment. The 6-letter board
    has six columns; dictionaries differ (Wordle 5-letter list vs 6-letter English
    list).
-3. **Daily / Archive / Free play:** finish today's Daily for 5 and 6 letters;
-   Archive lists previous puzzles (25 at launch, grows by one each UTC day);
-   Archive wins don't change daily stats/streaks; Free play gives random rounds.
-4. **Hints:** guess 1–2 → no hint; guess 3 → **Category hint** reveals category
+3. **Daily / Archive (and hidden Free play):** finish today's Daily for 5 and 6
+   letters; Archive lists previous puzzles (25 at launch, grows by one each UTC
+   day); Archive wins don't change daily stats/streaks. Free play is hidden by
+   default — type `kkkkk` and press Enter while playing to unlock/open it; the
+   button then stays available in that browser.
+4. **Stats tab:** top bar **Stats** tab → switch 5/6 letters; game board is hidden
+   while on the tab, typing doesn't affect the board, **Back to game** returns.
+5. **Hints:** guess 1–2 → no hint; guess 3 → **Category hint** reveals category
    only; guess 6 → **Final hint** reveals category + full description.
-5. **Result overlay:** after finishing, check **Copy result**, **Save image**
-   (downloads a PNG card) and the primary button (Daily → Free play, Archive →
-   Back to today, Free play → Play again).
-6. **Group results:** top-bar people icon → preview canvas → **Download card
-   PNG**; for Discord, create a webhook in a private test channel (Channel
-   Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL), paste it
-   in the dialog, click **Post demo to Discord**.
-7. **Demo Lab:** top-bar flask icon or `studio.html` → add a test word like
+6. **Result popup:** after finishing, check **View stats** / **Back to today**,
+   **Copy result**, **Save image** (demo site only — hidden inside Discord). Press
+   the **×** close button: the popup hides and your guessed rows are visible; press
+   **View result** to reopen it.
+7. **Automatic result sharing:** create a webhook in a private test channel
+   (Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL),
+   open **Group results** (top-bar people icon), paste it and close the dialog.
+   Finish today's Daily: it should automatically post your name mention, score,
+   generated image and **Play now!** button, and the result card should say
+   “Result shared to Discord automatically ✓”. Reloading must not post again; turn
+   off **Auto-share my Daily result** to stop sharing. For all Discord players,
+   put the webhook URL in `GROUP_WEBHOOK_URL` in `config.js` (public — dedicated
+   channel only).
+8. **Group results demo:** people icon → preview canvas → **Download card PNG**
+   (demo site) / **Post demo to Discord**.
+9. **Demo Lab:** top-bar flask icon (or help link / `studio.html`) → add a test word like
    `Zarvox` (6 letters, category `Creature / Flora`, description without the word
    itself) → open/reload the game in another tab → Hard Mode → 6 letters → type
    `zarvox`; it is accepted because custom words are merged into the curated
    list. Download the updated `wordlists.js` to publish it.
-8. **Portal:** after setting `DISCORD_CLIENT_ID` and the `/` URL mapping, launch
-   from a voice channel. If it fails, re-check the URL mapping path/case
-   (`Absolverdle` with a capital A) and that the Pages deployment finished.
+10. **Portal:** after setting `DISCORD_CLIENT_ID` and the `/` URL mapping, launch
+    from a voice channel. If it fails, re-check the URL mapping path/case
+    (`Absolverdle` with a capital A) and that the Pages deployment finished.

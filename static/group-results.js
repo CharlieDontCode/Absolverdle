@@ -230,7 +230,11 @@ function hashString(value) {
  */
 export async function renderGroupCard(canvas, { title, players = [], length = 5 } = {}) {
   await ensureFonts();
-  const logicalW = 1000;
+  const list = (Array.isArray(players) ? players : []).slice(0, 3);
+  const count = Math.max(1, list.length);
+  // A single-player card (automatic result share) uses a narrower canvas so the
+  // image reads well in a Discord embed; 2-3 player group cards stay wide.
+  const logicalW = count === 1 ? 448 : 1000;
   const logicalH = 432;
   const scale = 2;
   canvas.width = logicalW * scale;
@@ -256,12 +260,10 @@ export async function renderGroupCard(canvas, { title, players = [], length = 5 
   ctx.font = '800 30px "Baloo 2", "Segoe UI", sans-serif';
   ctx.fillText(title || "Absolverdle", logicalW / 2, 38);
 
-  const list = (Array.isArray(players) ? players : []).slice(0, 3);
-  const count = Math.max(1, list.length);
   const gap = 22;
-  const sidePad = 34;
+  const sidePad = count === 1 ? 26 : 34;
   const areaW = logicalW - sidePad * 2;
-  const cardW = Math.min(300, (areaW - gap * (count - 1)) / count);
+  const cardW = count === 1 ? areaW : Math.min(300, (areaW - gap * (count - 1)) / count);
   const cardH = 342;
   const totalW = cardW * count + gap * (count - 1);
   const startX = (logicalW - totalW) / 2;
@@ -362,15 +364,19 @@ export function downloadBlob(blob, filename) {
 /* ----------------------------------------------------------- Discord post */
 
 /** Build the webhook message payload (content + attached image + Play now button). */
-export function buildGroupMessagePayload({ players, puzzleNo, length, dateLabel, playNowUrl, demo = false }) {
+export function buildGroupMessagePayload({ players, puzzleNo, length, dateLabel, playNowUrl, demo = false, mentionUserId = null }) {
   const list = (Array.isArray(players) ? players : []).filter(Boolean);
   const maxStreak = list.reduce((best, p) => Math.max(best, Number(p.streak || 0)), 0);
+  const mention = /^\d{5,25}$/.test(String(mentionUserId || "")) ? String(mentionUserId) : null;
   const lines = [];
-  lines.push(`**Absolverdle No. ${puzzleNo} · ${length} letters${demo ? " · demo group" : ""}**`);
-  if (maxStreak > 1) {
-    lines.push(`Your group is on a ${maxStreak} day streak! 🔥 Here ${list.length === 1 ? "is the result" : "are the results"}${dateLabel ? ` for ${dateLabel}` : ""}:`);
+  let heading = `**Absolverdle No. ${puzzleNo} · ${length} letters${demo ? " · demo group" : ""}**`;
+  if (mention) heading = `<@${mention}> ${heading}`;
+  lines.push(heading);
+  const one = list.length === 1;
+  if (maxStreak > 1 && !one) {
+    lines.push(`Your group is on a ${maxStreak} day streak! 🔥 Here are the results${dateLabel ? ` for ${dateLabel}` : ""}:`);
   } else {
-    lines.push(`Here ${list.length === 1 ? "is the result" : "are the results"}${dateLabel ? ` for ${dateLabel}` : ""}:`);
+    lines.push(`Here ${one ? (mention ? "is your result" : "is the result") : "are the results"}${dateLabel ? ` for ${dateLabel}` : ""}:`);
   }
   for (const player of list) {
     const score = player.scoreLabel || (player.won ? `${player.guessesUsed}/6` : "X/6");
@@ -392,7 +398,8 @@ export function buildGroupMessagePayload({ players, puzzleNo, length, dateLabel,
         components: [{ type: 2, style: 5, label: "Play now!", url }],
       },
     ],
-    allowed_mentions: { parse: [] },
+    // Mention only the player who shared (for automatic result posts) and never parse @everyone.
+    allowed_mentions: mention ? { parse: [], users: [mention] } : { parse: [] },
     attachments: [{ id: 0, filename: "absolverdle-result.png", description: "Absolverdle custom results image" }],
   };
   return payload;

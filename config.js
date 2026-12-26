@@ -11,12 +11,13 @@
  * DAILY_START_DATE is the UTC date of Daily puzzle #1. Every UTC day advances
  * the puzzle number by one; earlier puzzles become the Archive automatically.
  *
- * GROUP_WEBHOOK_URL is optional and only used by the demo Group Results
- * feature (custom result image + Play now! link button). Incoming webhooks
- * cannot post with an APP badge or auto-update a shared group message — see
- * docs/DISCORD_SETUP.md for the full Wordle-style bot setup. Because anything
- * in this file is public, leave it empty on a public site and paste a webhook
- * URL in the Group Results dialog for local testing instead.
+ * GROUP_WEBHOOK_URL is optional and used for automatic result sharing: when
+ * set, signed-in Discord players automatically post their generated result
+ * image + "Play now!" button when they finish today's Daily. In the standalone
+ * demo, paste a webhook URL in the Group results dialog instead (saved only in
+ * that browser). Anything in this file is public — anyone can read this webhook
+ * URL, so use a dedicated channel webhook and never commit a bot token. For the
+ * full Wordle-style group bot, see docs/DISCORD_SETUP.md.
  */
 window.ABSOLDERDLE_CONFIG = {
   DISCORD_CLIENT_ID: "1586276836936261735",

@@ -47,17 +47,21 @@
           <h1 class="wordmark">Absolverdle</h1>
           <span class="brand-sub">The Absolver word game</span>
         </div>
-        <span class="pill pill-mode" id="topModePill" title="Current puzzle">Daily</span>
       </div>
+      <nav class="view-tabs" role="tablist" aria-label="Activity tabs">
+        <button class="view-tab active" type="button" id="tabPlayBtn" role="tab" aria-selected="true" aria-controls="playPanel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg><span>Play</span>
+        </button>
+        <button class="view-tab" type="button" id="tabStatsBtn" role="tab" aria-selected="false" aria-controls="statsTab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Stats</span>
+        </button>
+      </nav>
       <div class="topbar-right">
         <span class="pill pill-channel hidden" id="channelPill"></span>
         <span class="pill pill-demo hidden" id="modePill">Demo</span>
         <div class="user-chip" id="userChip"></div>
         <button class="icon-btn" id="groupBtn" type="button" aria-label="Group results and custom result image" title="Group results">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.6-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.2 14.6c2.4.1 3.9 1.5 4.4 4.1"/></svg>
-        </button>
-        <button class="icon-btn" id="statsBtn" type="button" aria-label="View your stats" title="Stats">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
         </button>
         <button class="icon-btn" id="helpBtn" type="button" aria-label="How to play" title="How to play">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2"/><path d="M12 17.2h.01"/></svg>
@@ -69,7 +73,7 @@
     </header>
 
     <main class="stage">
-      <section class="play-area" aria-label="Absolverdle game">
+      <section class="play-area" id="playPanel" role="tabpanel" aria-labelledby="tabPlayBtn" aria-label="Absolverdle game">
         <div class="mode-bar" role="group" aria-label="Game mode">
           <div class="segmented" id="lengthToggle" role="group" aria-label="Word length">
             <button class="seg-btn" type="button" data-length="5" aria-pressed="true">5<span class="seg-long"> letters</span></button>
@@ -77,7 +81,7 @@
           </div>
           <div class="segmented" id="modeToggle" role="group" aria-label="Play mode">
             <button class="seg-btn" type="button" data-mode="daily" id="dailyModeBtn" aria-pressed="true">Daily</button>
-            <button class="seg-btn" type="button" data-mode="free" id="freeModeBtn" aria-pressed="false">Free<span class="seg-long"> play</span></button>
+            <button class="seg-btn hidden" type="button" data-mode="free" id="freeModeBtn" aria-pressed="false">Free<span class="seg-long"> play</span></button>
             <button class="seg-btn" type="button" data-mode="archive" id="archiveModeBtn" aria-pressed="false">Archive</button>
           </div>
           <button class="seg-btn difficulty-btn" type="button" id="difficultyBtn" data-mode="normal" aria-pressed="false">Normal</button>
@@ -93,26 +97,26 @@
         <div id="keyboard" class="keyboard" role="group" aria-label="On-screen keyboard"></div>
       </section>
 
-      <aside class="side-panel" aria-label="Stats, hint and legend">
-        <section class="card stats-card" id="sideStats" aria-label="Your daily stats"></section>
-        <section class="card side-hint-card" id="sideHint" aria-label="Hint"></section>
-        <section class="card legend-card" id="sideLegend" aria-label="How to play"></section>
-      </aside>
+      <section class="stats-tab hidden" id="statsTab" role="tabpanel" aria-labelledby="tabStatsBtn" aria-label="Your daily stats">
+        <div class="stats-tab-head">
+          <div>
+            <span class="stats-kicker">Your progress</span>
+            <h2 class="stats-heading">Daily stats</h2>
+          </div>
+          <div class="segmented" id="statsLengthToggle" role="group" aria-label="Stats word length">
+            <button class="seg-btn" type="button" data-stats-length="5" aria-pressed="false">5<span class="seg-long"> letters</span></button>
+            <button class="seg-btn" type="button" data-stats-length="6" aria-pressed="false">6<span class="seg-long"> letters</span></button>
+          </div>
+        </div>
+        <div class="card stats-main-card" id="statsBody"></div>
+        <div class="stats-extra">
+          <section class="card stats-info-card" id="statsHint" aria-label="Hint rules"></section>
+          <section class="card stats-info-card" id="statsLegend" aria-label="Quick guide"></section>
+        </div>
+        <button class="btn btn-primary stats-back-btn" type="button" id="statsBackBtn">Back to game</button>
+      </section>
     </main>
   </div>
-
-  <!-- Stats dialog -->
-  <dialog id="statsDialog" class="modal" aria-labelledby="statsDialogTitle">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="statsDialogTitle">Your stats</h2>
-        <button class="icon-btn modal-close" type="button" aria-label="Close stats" data-close-dialog>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-      <div id="statsModalBody" class="modal-body"></div>
-    </div>
-  </dialog>
 
   <!-- Archive dialog -->
   <dialog id="archiveDialog" class="modal modal-wide" aria-labelledby="archiveDialogTitle">
@@ -137,12 +141,16 @@
         </button>
       </div>
       <div class="modal-body group-body">
-        <p class="group-lead">A Wordle-style custom results image with three player cards (you, if you finished today's Daily, plus sample players). Download the PNG or post it to Discord through an incoming webhook with a <strong>Play now!</strong> button.</p>
+        <p class="group-lead">A Wordle-style custom results image with three player cards (you, if you finished today's Daily, plus sample players). <strong>Auto-share</strong> posts your own finished Daily result (with its generated image) to Discord automatically. You can also download the PNG or post a demo group through an incoming webhook with a <strong>Play now!</strong> button.</p>
         <div class="group-preview">
           <canvas id="groupCanvas" width="1000" height="432" aria-label="Preview of the custom Absolverdle group result image"></canvas>
         </div>
         <div class="group-controls">
-          <label class="field-label" for="webhookInput">Discord webhook URL <span>(optional, saved only in this browser)</span></label>
+          <label class="toggle-row" for="autoShareToggle">
+            <input type="checkbox" id="autoShareToggle" checked>
+            <span><strong>Auto-share my Daily result</strong> — automatically post my name, score, generated result image and a Play now! button when I finish today's Daily. Works inside Discord automatically; in the demo site, save a webhook below to test it here.</span>
+          </label>
+          <label class="field-label" for="webhookInput">Discord webhook URL <span>(needed for auto-share and posting; saved only in this browser unless set in config.js)</span></label>
           <input id="webhookInput" class="text-input" type="url" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false">
           <div class="group-actions">
             <button id="postGroupBtn" class="btn btn-primary" type="button" disabled>Post demo to Discord</button>
@@ -197,12 +205,12 @@
         </div>
 
         <ul class="help-list">
-          <li><span class="help-ico">📅</span><span><strong>Daily</strong> gives everyone the same 5- and 6-letter puzzle each day (new puzzle at 00:00 UTC). <strong>Archive</strong> lets you replay past Daily puzzles, and <strong>Free play</strong> gives unlimited random words. Only today's Daily puzzles add to stats and streaks.</span></li>
+          <li><span class="help-ico">📅</span><span><strong>Daily</strong> gives everyone the same 5- and 6-letter puzzle each day (new puzzle at 00:00 UTC). <strong>Archive</strong> lets you replay past Daily puzzles. Only today's Daily puzzles add to stats and streaks.</span></li>
           <li><span class="help-ico">⌨</span><span>Use your physical keyboard or tap the on-screen keys. Press <kbd>Enter</kbd> to submit and <kbd>Backspace</kbd> to delete.</span></li>
           <li><span class="help-ico">🎚</span><span><strong>Normal</strong> (default) accepts the curated Absolverdle words plus the Wordle allowed-guess dictionary (and a 6-letter English dictionary for 6-letter mode). <strong>Hard Mode</strong> accepts only curated Absolverdle list words. Answers are always Absolverdle words, and you can switch mode at any time.</span></li>
           <li><span class="help-ico">💡</span><span><strong>Hints unlock with your guesses.</strong> On guess 3 you can reveal the <strong>category only</strong>. On your final guess (6) you can reveal the <strong>full description</strong> and category. Both hints are free and optional.</span></li>
-          <li><span class="help-ico">🏳</span><span><strong>Give up</strong> reveals the answer. Today's Daily counts as a loss; Archive and Free play don't affect stats.</span></li>
-          <li><span class="help-ico">🖼</span><span>After a round, press <strong>Copy result</strong> for emoji squares, <strong>Save image</strong> for a custom result card, or open <strong>Group results</strong> to preview a Wordle-style group card with a Play now! button.</span></li>
+          <li><span class="help-ico">🏳</span><span><strong>Give up</strong> reveals the answer. Today's Daily counts as a loss; Archive rounds don't affect stats.</span></li>
+          <li><span class="help-ico">🖼</span><span>When a round ends, your result card pops up with <strong>View stats</strong> and <strong>Copy result</strong> (plus <strong>Save image</strong> outside Discord). Close the card with <strong>×</strong> to review your guesses, then press <strong>View result</strong> to bring it back. <strong>Group results</strong> can auto-share your Daily result with its generated image.</span></li>
         </ul>
         <p class="help-lab-link">Want to add words or test things? Open the <a href="./studio.html" target="_blank" rel="noopener">Absolverdle Demo Lab</a>.</p>
         <button class="btn btn-primary btn-block" type="button" data-close-dialog>Let's play</button>

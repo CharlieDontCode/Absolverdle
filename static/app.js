@@ -40,6 +40,9 @@ import {
 
 const REVEAL_STAGGER_MS = 130;
 const REVEAL_TILE_MS = 380;
+const AUTO_SHARE_ENABLED_KEY = "absolverdle.autoshare.enabled.v1";
+const AUTO_SHARE_POSTED_KEY = "absolverdle.autoshare.posted.v1";
+const FREE_PLAY_UNLOCKED_KEY = "absolverdle.freeplay.unlocked.v1";
 
 const ICONS = {
   chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
@@ -52,6 +55,7 @@ const ICONS = {
   voice: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6M8 6v12M12 4v16M16 7v10M20 10v4"/></svg>',
   backspace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z"/><path d="m12 9.5 5 5M17 9.5l-5 5"/></svg>',
   sparkle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 };
 
 const KEY_ROWS = [
@@ -92,6 +96,14 @@ const state = {
   archiveModalLength: 5,
   groupPosting: false,
   groupPreviewPlayers: [],
+  shareNote: null, // { text, tone } shown inside the result card (auto-share status)
+  autoSharing: false,
+  autoShareKey: null,
+  autoShareFailedKey: null,
+  freePlayUnlocked: false, // hidden mode; unlocked by the KKKKK easter egg
+  resultDismissed: false, // true after closing the result popup so guesses can be reviewed
+  activeTab: "play", // "play" | "stats"
+  statsLength: 5, // word length currently shown in the Stats tab
 };
 
 let keyButtons = new Map();
@@ -185,7 +197,11 @@ function isDiscordActivityContext() {
 
 function normalizeClientView(view) {
   const length = Number(view && view.length) === 6 ? 6 : 5;
-  const mode = ["daily", "free", "archive"].includes(view && view.mode) ? view.mode : "daily";
+  // Free play is hidden by default (Daily + Archive only, for retention) and is
+  // unlocked by the KKKKK easter egg.
+  const rawMode = view && view.mode;
+  const freeAllowed = rawMode === "free" && state.freePlayUnlocked;
+  const mode = freeAllowed ? "free" : rawMode === "archive" ? "archive" : "daily";
   const n = Number(view && view.archivePuzzleNo);
   return { length, mode, archivePuzzleNo: mode === "archive" && Number.isInteger(n) && n > 0 ? n : null };
 }
@@ -316,6 +332,9 @@ async function loadView(view) {
   state.feedback = null;
   state.revealing = false;
   state.animatedRow = null;
+  state.shareNote = null;
+  state.autoShareFailedKey = null;
+  state.resultDismissed = false;
   window.clearTimeout(state.revealTimer);
   const res = await api("/api/game/new", { method: "POST" });
   state.game = res.game;
@@ -325,7 +344,9 @@ async function loadView(view) {
 }
 
 async function loadInitialState() {
-  const prefs = state.store.getPrefs(state.user.id);
+  state.freePlayUnlocked = freePlayUnlockedFromStorage();
+  let prefs = state.store.getPrefs(state.user.id);
+  if (prefs.mode === "free" && !state.freePlayUnlocked) prefs = { ...prefs, mode: "daily", archivePuzzleNo: null };
   state.difficulty = prefs.difficulty === "hard" ? "hard" : "normal";
   await loadView(prefs);
 }
@@ -335,7 +356,6 @@ async function loadInitialState() {
 async function boot() {
   bindEvents();
   buildKeyboard();
-  renderLegend();
 
   state.config = loadConfig();
   try {
@@ -436,7 +456,7 @@ function isLocked() {
 }
 
 function isResultVisible() {
-  return Boolean(state.game && state.game.finished && !state.revealing);
+  return Boolean(state.game && state.game.finished && !state.revealing && !state.resultDismissed);
 }
 
 function isTodayDaily(game = state.game) {
@@ -446,15 +466,40 @@ function isTodayDaily(game = state.game) {
 /** What the primary button on the result card should do next. */
 function primaryActionFor(game = state.game) {
   if (state.view.mode === "archive") return { type: "today", label: "Back to today" };
-  if (game && game.mode === "free") return { type: "free-new", label: "Play again" };
-  return { type: "free", label: "Free play" };
+  if (state.view.mode === "free") return { type: "free-new", label: "Play again" };
+  return { type: "stats", label: "View stats" };
 }
 
-function afterFinishHintText() {
-  const action = primaryActionFor();
-  if (state.view.mode === "archive") return "This archive round is complete. Press <strong>Back to today</strong> to return to the Daily puzzle.";
-  if (state.game && state.game.mode === "free") return "Free play round complete. Press <strong>Play again</strong> for a fresh random word.";
-  return "Today's puzzle is complete. Press <strong>Free play</strong> for unlimited random words, or come back tomorrow for the next Daily.";
+/* ------------------------------------------------------ free play easter egg */
+
+function freePlayUnlockedFromStorage() {
+  try {
+    return window.localStorage.getItem(FREE_PLAY_UNLOCKED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function unlockFreePlay() {
+  state.freePlayUnlocked = true;
+  try {
+    window.localStorage.setItem(FREE_PLAY_UNLOCKED_KEY, "1");
+  } catch {
+    /* ignore storage errors; unlock still works for this session */
+  }
+}
+
+/** KKKKK + Enter easter egg: unlocks and opens the hidden Free play mode without
+ *  touching the current Daily/Archive round. */
+async function openFreePlayEasterEgg() {
+  unlockFreePlay();
+  state.eggNotice = true;
+  await switchView({ ...state.view, mode: "free", archivePuzzleNo: null });
+  if (state.eggNotice) {
+    state.eggNotice = false;
+    state.feedback = { text: "🥚 Easter egg unlocked — Free play mode opened!", tone: "success" };
+    renderAll();
+  }
 }
 
 function hintUnlockGuess(tier) {
@@ -561,9 +606,9 @@ function renderAll({ animateRow = null, popCol = null } = {}) {
   renderMessage();
   renderActions();
   renderKeyboard();
-  renderSidePanel();
-  renderStatsModal();
+  if (state.activeTab === "stats") renderStatsTab();
   scheduleRichPresenceUpdate();
+  maybeAutoShareCurrentResult();
 }
 
 function renderHeader() {
@@ -616,12 +661,9 @@ function renderModeBar() {
   const dailyBtn = $("#dailyModeBtn");
   if (dailyBtn) dailyBtn.textContent = `Daily #${state.today.puzzleNo ?? "…"}`;
   const freeBtn = $("#freeModeBtn");
-  if (freeBtn) freeBtn.innerHTML = `Free<span class="seg-long"> play</span>`;
-  const topPill = $("#topModePill");
-  if (topPill) {
-    if (mode === "archive" && state.view.archivePuzzleNo) topPill.textContent = `Archive #${state.view.archivePuzzleNo}`;
-    else if (mode === "free") topPill.textContent = "Free play";
-    else topPill.textContent = `Daily #${state.today.puzzleNo ?? "…"}`;
+  if (freeBtn) {
+    freeBtn.classList.toggle("hidden", !state.freePlayUnlocked);
+    freeBtn.innerHTML = `Free<span class="seg-long"> play</span>`;
   }
   const diffBtn = $("#difficultyBtn");
   if (diffBtn) {
@@ -760,7 +802,7 @@ function renderResult() {
   const panel = $("#resultPanel");
   if (!panel) return;
   const game = state.game;
-  if (!game || !game.finished || state.revealing) {
+  if (!game || !game.finished || state.revealing || state.resultDismissed) {
     panel.classList.add("hidden");
     panel.innerHTML = "";
     return;
@@ -785,9 +827,17 @@ function renderResult() {
     .join("");
   const upperAnswer = String(answer.word || "").toUpperCase();
   const primary = primaryActionFor(game);
+  const shareNote = state.shareNote;
+  // Downloading a file doesn't work inside the Discord Activity iframe, so the
+  // Save image option is only offered on the standalone/demo site.
+  const canSaveImage = state.mode !== "discord";
+  const saveImageButton = canSaveImage
+    ? `<button class="btn btn-secondary" type="button" id="saveImageBtn">${ICONS.image}<span>Save image</span></button>`
+    : "";
 
   panel.innerHTML = `
     <div class="result-card" data-result="${won ? "won" : "lost"}">
+      <button class="result-close" type="button" id="closeResultBtn" aria-label="Close result and view your guesses" title="Close and view your guesses">${ICONS.close}</button>
       <span class="result-kicker">${won ? ICONS.check : ICONS.flag}<span>${esc(resultContextLine())}</span></span>
       <h2 class="result-title">${esc(title)}</h2>
       <div class="result-answer" role="img" aria-label="Answer: ${esc(upperAnswer)}">${tiles}</div>
@@ -795,10 +845,11 @@ function renderResult() {
         <span class="category-chip">${esc(answer.category)}</span>
         <span>${esc(answer.description)}</span>
       </p>
+      <p id="resultShareNote" class="result-share-note${shareNote ? "" : " hidden"}" data-tone="${esc((shareNote && shareNote.tone) || "info")}" aria-live="polite">${shareNote ? esc(shareNote.text) : ""}</p>
       <div class="result-actions">
         <button class="btn btn-primary" type="button" id="playAgainBtn">${ICONS.refresh}<span>${esc(primary.label)}</span></button>
         <button class="btn btn-secondary" type="button" id="copyBtn">${ICONS.copy}<span>Copy result</span></button>
-        <button class="btn btn-secondary" type="button" id="saveImageBtn">${ICONS.image}<span>Save image</span></button>
+        ${saveImageButton}
       </div>
     </div>`;
   panel.classList.remove("hidden");
@@ -806,9 +857,18 @@ function renderResult() {
   const againBtn = panel.querySelector("#playAgainBtn");
   const copyBtn = panel.querySelector("#copyBtn");
   const imageBtn = panel.querySelector("#saveImageBtn");
+  const closeBtn = panel.querySelector("#closeResultBtn");
   if (againBtn) againBtn.addEventListener("click", playAgain);
   if (copyBtn) copyBtn.addEventListener("click", copyResult);
   if (imageBtn) imageBtn.addEventListener("click", downloadMyResultImage);
+  if (closeBtn) closeBtn.addEventListener("click", dismissResult);
+}
+
+/** Close the result popup so the finished board/guesses can be reviewed. */
+function dismissResult() {
+  state.resultDismissed = true;
+  state.feedback = null;
+  renderAll();
 }
 
 function renderMessage() {
@@ -821,8 +881,12 @@ function renderMessage() {
     return;
   }
   bar.dataset.tone = "info";
-  if (!game || state.revealing || game.finished) {
+  if (!game || state.revealing) {
     bar.textContent = "";
+    return;
+  }
+  if (game.finished) {
+    bar.textContent = state.resultDismissed ? "Result hidden — your guesses are shown above. Press View result to reopen the card." : "";
     return;
   }
   const used = game.guesses_used;
@@ -841,8 +905,13 @@ function renderActions() {
   }
   const showFinished = game.finished && !state.revealing;
   if (showFinished) {
-    row.innerHTML = "";
-    row.classList.add("hidden");
+    row.classList.remove("hidden");
+    if (state.resultDismissed) {
+      row.innerHTML = `<button class="btn btn-primary" type="button" id="showResultBtn">${ICONS.check}<span>View result</span></button>`;
+    } else {
+      row.innerHTML = "";
+      row.classList.add("hidden");
+    }
     return;
   }
   row.classList.remove("hidden");
@@ -936,87 +1005,46 @@ function distributionHtml(stats, game) {
   return `<div class="dist-title"><span>Guess distribution</span></div>${rows}`;
 }
 
-function renderSidePanel() {
-  const stats = state.stats || emptyStats();
-  const game = state.game;
-  const length = currentLength();
-  const sideStats = $("#sideStats");
-  if (sideStats) {
-    const note = stats.played
-      ? "Only today's Daily puzzles add to stats and streaks."
-      : "Finish today's Daily puzzle to start your stats and streak.";
-    sideStats.innerHTML = `
-      <h2 class="card-title">${ICONS.chart}<span>Daily stats · ${length} letters</span></h2>
-      ${statGridHtml(stats)}
-      ${distributionHtml(stats, game)}
-      <p class="dist-note">${stats.played ? "Only Daily puzzles add to stats and streaks." : "Win today's Daily to start your distribution."}</p>`;
-  }
-
-  const sideHint = $("#sideHint");
-  if (sideHint) {
-    const categoryGuess = hintUnlockGuess("category");
-    const finalGuess = hintUnlockGuess("final");
-    const busy = state.busyAction === "hint" ? "Revealing…" : null;
-    let inner = `<h2 class="card-title">${ICONS.bulb}<span>Hint</span></h2>`;
-    if (game && game.finished && !state.revealing) {
-      inner += `<p class="side-hint-text">${afterFinishHintText()}</p>`;
-    } else if (game && game.hint_level >= 2 && game.hint && game.hint.description) {
-      inner += `
-        <div class="side-hint-revealed">
-          <span class="category-chip">${esc(game.hint.category)}</span>
-          <p class="hint-clue">${esc(game.hint.description)}</p>
-        </div>`;
-    } else if (game && game.category_hinted && game.hint) {
-      inner += `
-        <div class="side-hint-revealed">
-          <span class="category-chip">${esc(game.hint.category)}</span>
-          <p class="side-hint-note">Category revealed. The full description unlocks on guess ${finalGuess}.</p>
-        </div>`;
-    } else if (game && game.can_hint && game.hint_tier === "final") {
-      inner += `
-        <p class="side-hint-text">Last guess! Reveal the category and the full description.</p>
-        <button class="btn btn-secondary btn-block" type="button" data-action="hint" ${isLocked() ? "disabled" : ""}>
-          ${ICONS.sparkle}<span>${busy || "Reveal final hint"}</span>
-        </button>`;
-    } else if (game && game.can_hint && game.hint_tier === "category") {
-      inner += `
-        <p class="side-hint-text">Reveal the word's category now. The full description unlocks with the final hint on guess ${finalGuess}.</p>
-        <button class="btn btn-secondary btn-block" type="button" data-action="hint" ${isLocked() ? "disabled" : ""}>
-          ${ICONS.bulb}<span>${busy || "Reveal category"}</span>
-        </button>`;
-    } else {
-      inner += `
-        <p class="side-hint-text">Hints unlock with your guesses: the <strong>category</strong> on guess ${categoryGuess}, then the <strong>full description</strong> on guess ${finalGuess}. Both are free and optional.</p>
-        <button class="btn btn-secondary btn-block" type="button" disabled>
-          ${ICONS.bulb}<span>Unlocks on guess ${categoryGuess}</span>
-        </button>`;
-    }
-    sideHint.innerHTML = inner;
-  }
-  renderLegend();
+function statsHintHtml(categoryGuess, finalGuess) {
+  return `
+    <h2 class="card-title">${ICONS.bulb}<span>Hints</span></h2>
+    <ul class="stats-info-list">
+      <li><strong>Guess 3</strong> unlocks the <strong>category only</strong> hint.</li>
+      <li><strong>Final guess (6)</strong> unlocks the <strong>category + full description</strong> hint.</li>
+      <li>Hints are free and optional. Neither hint reveals the answer word before the round ends.</li>
+    </ul>
+    <p class="legend-foot">Current schedule: category at guess ${categoryGuess} · full description at guess ${finalGuess}</p>`;
 }
 
-function renderLegend() {
-  const legend = $("#sideLegend");
-  if (!legend) return;
-  const length = currentLength();
-  legend.innerHTML = `
+function statsLegendHtml() {
+  return `
     <h2 class="card-title">${ICONS.sparkle}<span>Quick guide</span></h2>
     <ul class="legend-list">
       <li class="legend-row"><span class="mini-tile sm" data-state="green">B</span><span>Right letter, right spot</span></li>
       <li class="legend-row"><span class="mini-tile sm" data-state="yellow">O</span><span>Right letter, wrong spot</span></li>
       <li class="legend-row"><span class="mini-tile sm" data-state="gray">Z</span><span>Not in the word</span></li>
     </ul>
-    <p class="legend-foot">6 guesses · ${length} letters · Daily, Archive &amp; Free play</p>`;
+    <p class="legend-foot">6 guesses · 5 &amp; 6 letters · Daily, Archive &amp; Free play</p>`;
 }
 
-function renderStatsModal() {
-  const body = $("#statsModalBody");
+/** Fill the Stats tab for the selected word length (read-only view). */
+function renderStatsTab() {
+  const length = state.statsLength === 6 ? 6 : 5;
+  const body = $("#statsBody");
   if (!body) return;
-  const stats = state.stats || emptyStats();
-  const length = currentLength();
+  let stats = emptyStats();
+  let todayGame = null;
+  if (state.store && state.user) {
+    try {
+      stats = state.store.getStats(state.user.id, length);
+      const daily = state.store.getState(state.user.id, { length, mode: "daily", archivePuzzleNo: null });
+      todayGame = daily && daily.game ? daily.game : null;
+    } catch {
+      stats = emptyStats();
+    }
+  }
   const note = stats.played
-    ? "Only today's Daily puzzles add to stats and streaks."
+    ? "Only today's Daily puzzles add to stats and streaks; Archive and Free play stay out of the record."
     : "Finish today's Daily puzzle to start your stats and streak.";
   const storageNote =
     state.mode === "guest"
@@ -1026,11 +1054,54 @@ function renderStatsModal() {
     ? ` ${state.customWordCount} custom word${state.customWordCount === 1 ? "" : "s"} from the Demo Lab are active.`
     : "";
   body.innerHTML = `
-    <p class="modal-sub">Daily puzzles · ${length} letters</p>
+    <h3 class="card-title">${ICONS.chart}<span>Daily stats · ${length} letters</span></h3>
     ${statGridHtml(stats)}
-    ${distributionHtml(stats, state.game)}
+    ${distributionHtml(stats, todayGame)}
     <p class="dist-note">${note}</p>
     <p class="modal-note">${storageNote}${esc(customNote)}</p>`;
+
+  document.querySelectorAll("#statsLengthToggle .seg-btn").forEach((btn) => {
+    const active = Number(btn.dataset.statsLength) === length;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const hintBox = $("#statsHint");
+  if (hintBox) hintBox.innerHTML = statsHintHtml(hintUnlockGuess("category"), hintUnlockGuess("final"));
+  const legendBox = $("#statsLegend");
+  if (legendBox) legendBox.innerHTML = statsLegendHtml();
+}
+
+/** Switch between the Play tab (board/keyboard) and the Stats tab. */
+function setActiveTab(tab) {
+  const next = tab === "stats" ? "stats" : "play";
+  state.activeTab = next;
+  const playPanel = $("#playPanel");
+  const statsPanel = $("#statsTab");
+  const playBtn = $("#tabPlayBtn");
+  const statsBtn = $("#tabStatsBtn");
+  if (playPanel) playPanel.classList.toggle("hidden", next !== "play");
+  if (statsPanel) statsPanel.classList.toggle("hidden", next !== "stats");
+  if (playBtn) {
+    playBtn.classList.toggle("active", next === "play");
+    playBtn.setAttribute("aria-selected", next === "play" ? "true" : "false");
+  }
+  if (statsBtn) {
+    statsBtn.classList.toggle("active", next === "stats");
+    statsBtn.setAttribute("aria-selected", next === "stats" ? "true" : "false");
+  }
+  if (next === "stats") {
+    state.statsLength = currentLength();
+    renderStatsTab();
+  } else {
+    const board = $("#board");
+    if (board) {
+      try {
+        board.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1069,6 +1140,7 @@ function onPhysicalKeyDown(event) {
   const active = document.activeElement;
   const tag = active && active.tagName ? active.tagName : "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) return;
+  if (state.activeTab !== "play") return; // Stats tab: do not type into the hidden board
 
   if (event.key === "Enter") {
     if (tag === "BUTTON" || tag === "A") return;
@@ -1140,6 +1212,15 @@ function shakeCurrentRow() {
 
 async function submitGuess() {
   if (!state.game || state.game.finished || isLocked()) return;
+  // Easter egg: typing KKKKK and pressing Enter unlocks and opens Free play
+  // without using a guess or changing the current Daily/Archive round.
+  if (state.typed.toLowerCase() === "kkkkk") {
+    state.typed = "";
+    state.feedback = null;
+    renderBoard();
+    openFreePlayEasterEgg();
+    return;
+  }
   const length = currentLength();
   if (state.typed.length < length) {
     state.feedback = {
@@ -1180,6 +1261,7 @@ async function submitGuess() {
   state.game = res.game;
   state.stats = res.stats;
   if (res.view) state.view = res.view;
+  if (res.outcome && res.outcome.completed) state.resultDismissed = false;
 
   if (prefersReducedMotion()) {
     state.revealing = false;
@@ -1209,7 +1291,6 @@ async function useHint() {
   state.requestInFlight = true;
   state.busyAction = "hint";
   renderActions();
-  renderSidePanel();
   try {
     const res = await api("/api/game/hint", { method: "POST" });
     state.requestInFlight = false;
@@ -1258,6 +1339,7 @@ async function performGiveUp() {
     state.stats = res.stats;
     state.typed = "";
     state.feedback = null;
+    state.resultDismissed = false;
     renderAll();
   } catch (err) {
     state.requestInFlight = false;
@@ -1301,16 +1383,19 @@ async function switchView(patch = {}) {
 async function playAgain() {
   if (isLocked() || state.busyAction) return;
   const action = primaryActionFor();
+  if (action.type === "stats") {
+    setActiveTab("stats");
+    return;
+  }
   const btn = $("#playAgainBtn");
   if (btn) {
     btn.disabled = true;
     const label = btn.querySelector("span");
     if (label) label.textContent = "Starting…";
   }
-  let nextView;
-  if (action.type === "today") nextView = { ...state.view, mode: "daily", archivePuzzleNo: null };
-  else if (action.type === "free-new") nextView = { ...state.view, mode: "free" };
-  else nextView = { ...state.view, mode: "free", archivePuzzleNo: null };
+  const nextView = action.type === "free-new"
+    ? { ...state.view, mode: "free", archivePuzzleNo: null }
+    : { ...state.view, mode: "daily", archivePuzzleNo: null };
 
   state.requestInFlight = true;
   state.busyAction = "new";
@@ -1412,6 +1497,138 @@ async function chooseArchivePuzzle(puzzleNo, length) {
   await switchView({ length: Number(length) === 6 ? 6 : 5, mode: "archive", archivePuzzleNo: Number(puzzleNo) });
 }
 
+/* ------------------------------------------------------------ auto-share */
+
+function autoShareEnabled() {
+  try {
+    const value = window.localStorage.getItem(AUTO_SHARE_ENABLED_KEY);
+    if (value === null) return true;
+    return !(value === "0" || value === "false");
+  } catch {
+    return true;
+  }
+}
+
+function setAutoShareEnabled(enabled) {
+  try {
+    window.localStorage.setItem(AUTO_SHARE_ENABLED_KEY, enabled ? "1" : "0");
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function autoSharePosted() {
+  try {
+    const raw = window.localStorage.getItem(AUTO_SHARE_POSTED_KEY);
+    const data = raw ? JSON.parse(raw) : {};
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function markAutoSharePosted(key) {
+  try {
+    const posted = autoSharePosted();
+    posted[key] = new Date().toISOString();
+    const keys = Object.keys(posted).sort();
+    while (keys.length > 200) {
+      const oldest = keys.shift();
+      delete posted[oldest];
+    }
+    window.localStorage.setItem(AUTO_SHARE_POSTED_KEY, JSON.stringify(posted));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function storedWebhookUrl() {
+  try {
+    const raw = window.localStorage.getItem(WEBHOOK_STORAGE_KEY);
+    return raw && parseWebhookUrl(raw) ? raw.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Webhook used for automatic result sharing. Signed-in Discord players can
+ *  use GROUP_WEBHOOK_URL from config.js; guests can test once they have saved a
+ *  webhook in the Group results dialog (so a public demo site cannot be spammed
+ *  by anonymous visitors when config.js contains a channel webhook). */
+function autoShareWebhookUrl() {
+  const stored = storedWebhookUrl();
+  if (stored) return stored;
+  if (state.mode === "discord" && state.config && state.config.group_webhook_url) {
+    return state.config.group_webhook_url;
+  }
+  return "";
+}
+
+function setShareNote(text, tone = "info") {
+  state.shareNote = text ? { text, tone } : null;
+  const el = $("#resultShareNote");
+  if (!el) return;
+  el.textContent = text || "";
+  el.dataset.tone = tone;
+  el.classList.toggle("hidden", !text);
+}
+
+/** Automatically post a finished today's-Daily result (with generated card) to
+ *  Discord. Fires once per completed Daily puzzle/length and never for archive or
+ *  free-play rounds. */
+async function maybeAutoShareCurrentResult() {
+  if (!state.booted || state.revealing || state.autoSharing || !state.store) return;
+  const game = state.game;
+  if (!game || !game.finished || state.revealing) return;
+  if (state.view.mode !== "daily" || game.mode !== "daily" || game.puzzle_no !== state.today.puzzleNo) return;
+  if (!autoShareEnabled()) return;
+  if (state.autoShareFailedKey === game.key) return;
+  const webhook = autoShareWebhookUrl();
+  if (!webhook) return;
+  if (autoSharePosted()[game.key]) return;
+  if (state.autoShareKey === game.key) return;
+
+  state.autoShareKey = game.key;
+  state.autoSharing = true;
+  setShareNote("Sharing your result to Discord…", "info");
+  try {
+    const player = playerFromGame({ user: state.user, game, stats: state.stats });
+    const canvas = document.createElement("canvas");
+    await renderGroupCard(canvas, {
+      title: `Absolverdle No. ${game.puzzle_no}`,
+      players: [player],
+      length: game.word_length,
+    });
+    const blob = await canvasToBlob(canvas);
+    const discordId = state.mode === "discord" && state.user && String(state.user.id).startsWith("discord:")
+      ? String(state.user.id).slice("discord:".length)
+      : null;
+    const payload = buildGroupMessagePayload({
+      players: [player],
+      puzzleNo: game.puzzle_no,
+      length: game.word_length,
+      dateLabel: formatDateLabel(game.puzzle_date),
+      playNowUrl: buildPlayNowUrl(state.config.client_id, siteUrl()),
+      demo: false,
+      mentionUserId: discordId,
+    });
+    await postGroupResult({ webhookUrl: webhook, payload, blob });
+    markAutoSharePosted(game.key);
+    if (state.game && state.game.key === game.key) {
+      setShareNote("Result shared to Discord automatically ✓", "success");
+    }
+  } catch (err) {
+    console.warn("Auto-share failed:", err);
+    state.autoShareFailedKey = game.key;
+    if (state.game && state.game.key === game.key) {
+      setShareNote("Couldn't auto-share to Discord — open Group results to check the webhook.", "error");
+    }
+  } finally {
+    state.autoSharing = false;
+    state.autoShareKey = null;
+  }
+}
+
 /* ------------------------------------------------------------ group results */
 
 function setGroupStatus(text, tone = "info") {
@@ -1467,6 +1684,11 @@ async function openGroupDialog() {
   if (input && !input.value.trim()) {
     input.value = webhookUrlFromConfigOrStorage(state.config, browserStorage());
   }
+  const autoToggle = $("#autoShareToggle");
+  if (autoToggle) autoToggle.checked = autoShareEnabled();
+  // File downloads are unavailable inside the Discord Activity iframe.
+  const downloadBtn = $("#downloadGroupBtn");
+  if (downloadBtn) downloadBtn.classList.toggle("hidden", state.mode === "discord");
   setGroupStatus("");
   openModal(dialog, dialog.querySelector("[data-close-dialog]"));
   try {
@@ -1672,15 +1894,27 @@ function onDialogClosed() {
         /* ignore */
       }
     }
+    // If the player just saved/enabled a webhook while a finished Daily result is
+    // showing, share it now (guarded so it only ever posts once).
+    maybeAutoShareCurrentResult();
   }, 0);
 }
 
 function bindEvents() {
-  const statsBtn = $("#statsBtn");
-  if (statsBtn) {
-    statsBtn.addEventListener("click", () => {
-      renderStatsModal();
-      openModal($("#statsDialog"));
+  const tabPlayBtn = $("#tabPlayBtn");
+  if (tabPlayBtn) tabPlayBtn.addEventListener("click", () => setActiveTab("play"));
+  const tabStatsBtn = $("#tabStatsBtn");
+  if (tabStatsBtn) tabStatsBtn.addEventListener("click", () => setActiveTab("stats"));
+  const statsBackBtn = $("#statsBackBtn");
+  if (statsBackBtn) statsBackBtn.addEventListener("click", () => setActiveTab("play"));
+  const statsLengthToggle = $("#statsLengthToggle");
+  if (statsLengthToggle) {
+    statsLengthToggle.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-stats-length]");
+      if (!btn) return;
+      btn.blur();
+      state.statsLength = Number(btn.dataset.statsLength) === 6 ? 6 : 5;
+      renderStatsTab();
     });
   }
   const helpBtn = $("#helpBtn");
@@ -1776,14 +2010,10 @@ function bindEvents() {
       if (!btn) return;
       if (btn.id === "hintBtn") useHint();
       else if (btn.id === "giveUpBtn") openConfirmGiveUp();
-    });
-  }
-
-  const sideHint = $("#sideHint");
-  if (sideHint) {
-    sideHint.addEventListener("click", (event) => {
-      const btn = event.target.closest('[data-action="hint"]');
-      if (btn) useHint();
+      else if (btn.id === "showResultBtn") {
+        state.resultDismissed = false;
+        renderAll();
+      }
     });
   }
 
@@ -1792,6 +2022,31 @@ function bindEvents() {
     webhookInput.addEventListener("input", () => {
       updateGroupButtons();
       if ($("#groupStatus").dataset.tone === "error") setGroupStatus("");
+    });
+    webhookInput.addEventListener("change", () => {
+      const raw = webhookInput.value.trim();
+      try {
+        if (parseWebhookUrl(raw)) {
+          window.localStorage.setItem(WEBHOOK_STORAGE_KEY, raw);
+          state.autoShareFailedKey = null;
+        } else if (!raw) {
+          window.localStorage.removeItem(WEBHOOK_STORAGE_KEY);
+        }
+      } catch {
+        /* ignore storage errors */
+      }
+      updateGroupButtons();
+      maybeAutoShareCurrentResult();
+    });
+  }
+  const autoShareToggle = $("#autoShareToggle");
+  if (autoShareToggle) {
+    autoShareToggle.addEventListener("change", () => {
+      setAutoShareEnabled(autoShareToggle.checked);
+      if (autoShareToggle.checked) {
+        state.autoShareFailedKey = null;
+        maybeAutoShareCurrentResult();
+      }
     });
   }
   const postGroupBtn = $("#postGroupBtn");

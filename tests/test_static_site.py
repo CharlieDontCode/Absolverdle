@@ -105,7 +105,8 @@ class StaticSiteFilesTests(unittest.TestCase):
             'id="difficultyBtn"',
             'id="archiveDialog"',
             'id="groupDialog"',
-            'id="playAgainBtn"',
+            'id="autoShareToggle"',
+            'id="freeModeBtn"',
         ):
             if needle == 'id="playAgainBtn"':
                 self.assertNotIn(needle, html)  # rendered dynamically in the result overlay
@@ -180,6 +181,14 @@ class StaticSiteFilesTests(unittest.TestCase):
             '"rpc.activities.write"',
             'const RICH_PRESENCE_DETAILS = "Guessing an Absolver word"',
             "sdk.commands.setActivity({ activity })",
+            'const canSaveImage = state.mode !== "discord"',
+            "downloadBtn.classList.toggle(\"hidden\", state.mode === \"discord\")",
+            "FREE_PLAY_UNLOCKED_KEY",
+            "freeplay.unlocked.v1",
+            'state.typed.toLowerCase() === "kkkkk"',
+            "closeResultBtn",
+            "autoShareToggle",
+            "maybeAutoShareCurrentResult",
         ):
             self.assertIn(needle, app_js)
         self.assertNotIn("client_secret", app_js.replace("client secret", "").lower())
@@ -523,11 +532,20 @@ async () => {
     eq(payload.components[0].components[0], { type: 2, style: 5, label: 'Play now!', url: 'https://discord.com/activities/123456789012345678' }, 'link button component');
     eq(payload.embeds[0].image.url, 'attachment://absolverdle-result.png', 'image attachment embed');
     eq(payload.attachments[0].filename, 'absolverdle-result.png', 'attachment descriptor');
+    const autoPayload = gr.buildGroupMessagePayload({ players: [realPlayer], puzzleNo: 26, length: 6, dateLabel: 'Dec 26, 2026', playNowUrl: 'https://discord.com/activities/1586276836936261735', mentionUserId: '123456789012345678' });
+    check(autoPayload.content.startsWith('<@123456789012345678> **Absolverdle No. 26 · 6 letters**'), 'auto-share mention prefix');
+    check(autoPayload.content.includes('Here is your result for Dec 26, 2026:') && autoPayload.content.includes('🥳 2/6: @Tester'), 'auto-share content');
+    eq(autoPayload.allowed_mentions, { parse: [], users: ['123456789012345678'] }, 'auto-share mentions only the player');
+    check(!JSON.stringify(autoPayload).includes('demo group'), 'auto-share payload is not labelled demo');
 
     // --- canvas result card renders (3-player and 1-player)
     const canvas = document.createElement('canvas');
     await gr.renderGroupCard(canvas, { title: 'Absolverdle No. 26', players: withReal, length: 6 });
     eq([canvas.width, canvas.height], [2000, 864], 'group canvas 2x resolution');
+    const singleCanvas = document.createElement('canvas');
+    await gr.renderGroupCard(singleCanvas, { title: 'Absolverdle No. 26', players: [realPlayer], length: 6 });
+    eq([singleCanvas.width, singleCanvas.height], [896, 864], 'single-player auto-share canvas is narrower');
+    check(singleCanvas.toDataURL('image/png').startsWith('data:image/png;base64,'), 'single-player card exportable');
     const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     let nonBg = 0; for (let i = 0; i < data.length; i += 4 * 101) { if (data[i] > 40 || data[i+1] > 60 || data[i+2] > 50) nonBg++; }
     check(nonBg > 0, 'canvas card is not blank');
@@ -601,6 +619,21 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_function("() => !document.querySelector('#keyboard').classList.contains('is-locked')", timeout=timeout)
         page.wait_for_timeout(100)
 
+    def stats_values(self, page):
+        """Open the Stats tab, read headline/values/distribution, then return to Play."""
+        page.click("#tabStatsBtn")
+        page.wait_for_timeout(220)
+        data = {
+            "title": page.inner_text("#statsBody .card-title"),
+            "values": [page.locator("#statsBody .stat-value").nth(i).inner_text() for i in range(4)],
+            "dist": [page.locator("#statsBody .dist-count").nth(i).inner_text() for i in range(6)],
+            "visible": page.locator("#statsTab").is_visible(),
+            "playHidden": page.locator("#playPanel").evaluate("el => el.classList.contains('hidden')"),
+        }
+        page.click("#tabPlayBtn")
+        page.wait_for_timeout(250)
+        return data
+
     def type_guess(self, page, word):
         page.keyboard.type(word, delay=8)
         page.keyboard.press("Enter")
@@ -626,16 +659,24 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertEqual(result["today"]["puzzleNo"], 26)
 
-    def test_ui_daily_normal_vs_hard_six_letters_archive_free_and_persistence(self):
+    def test_ui_daily_normal_vs_hard_six_letters_archive_and_persistence(self):
         page, messages = self.open_page(permissions=["clipboard-read", "clipboard-write"])
         info = self.answers(page)
         a5, a6 = info["a5"], info["a6"]
-        # Default state: Daily 5 letters, Normal mode, 30 tiles.
+        # Default state: Daily 5 letters, Normal mode, 30 tiles. Free play is hidden.
         self.assertEqual(page.locator(".tile").count(), 30)
         self.assertIn("Normal", page.inner_text("#difficultyBtn"))
         self.assertIn(f"Daily #{info['puzzleNo']}", page.inner_text("#dailyModeBtn"))
         self.assertEqual(" ".join(page.locator("#lengthToggle .seg-btn.active").inner_text().split()), "5 letters")
-        self.assertIn("Daily stats · 5 letters", page.inner_text("#sideStats .card-title"))
+        # The old sidebar stats panel is gone: Play is the default tab and Stats lives in its own tab.
+        self.assertTrue(page.locator("#playPanel").is_visible())
+        self.assertFalse(page.locator("#statsTab").is_visible())
+        self.assertEqual(page.locator(".side-panel").count(), 0)
+        self.assertEqual(page.locator("#statsDialog").count(), 0)
+        # Free play mode button is hidden by default (easter egg only).
+        self.assertIn("hidden", page.locator("#freeModeBtn").get_attribute("class"))
+        self.assertFalse(page.locator("#freeModeBtn").is_visible())
+        self.assertEqual(page.locator("#modeToggle .seg-btn:visible").count(), 2)  # Daily + Archive only
         # Normal accepts a Wordle-only word.
         self.type_guess(page, "adieu")
         self.assertEqual(page.locator(".row-active").count(), 1)
@@ -664,41 +705,69 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_timeout(350)
         self.assertIn("2 of 6", page.inner_text(".result-title"))
         self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
-        self.assertEqual([b.strip() for b in page.locator("#resultPanel button").all_inner_texts()], ["Free play", "Copy result", "Save image"])
-        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
-        self.assertEqual([page.locator("#sideStats .dist-count").nth(i).inner_text() for i in range(6)], ["0", "1", "0", "0", "0", "0"])
+        # Guest demo still has Save image; primary action is View stats now that Free play is hidden.
+        self.assertEqual([b.strip() for b in page.locator("#resultPanel .result-actions button").all_inner_texts()], ["View stats", "Copy result", "Save image"])
+        self.assertEqual(page.locator("#closeResultBtn").count(), 1)
+        # Stats live in their own tab.
+        stats5 = self.stats_values(page)
+        self.assertEqual(" ".join(stats5["title"].split()), "Daily stats · 5 letters")
+        self.assertTrue(stats5["visible"] and stats5["playHidden"])
+        self.assertEqual(stats5["values"], ["1", "100", "1", "1"])
+        self.assertEqual(stats5["dist"], ["0", "1", "0", "0", "0", "0"])
+        # Switching the stats length inside the tab is independent from the game (still 5-letter Daily).
+        page.click("#tabStatsBtn")
+        page.wait_for_timeout(180)
+        page.click('#statsLengthToggle button[data-stats-length="6"]')
+        page.wait_for_timeout(180)
+        self.assertEqual(" ".join(page.inner_text("#statsBody .card-title").split()), "Daily stats · 6 letters")
+        self.assertEqual(page.locator("#statsBody .stat-value").first.inner_text(), "0")
+        page.click("#statsBackBtn")
+        page.wait_for_timeout(200)
+        self.assertTrue(page.locator("#playPanel").is_visible())
+        self.assertFalse(page.locator("#statsTab").is_visible())
+        self.assertEqual(page.locator("#tabPlayBtn").get_attribute("aria-selected"), "true")
         # Copy result (emoji grid with puzzle number + length).
         page.click("#copyBtn")
         page.wait_for_timeout(150)
         clip = page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n")
         self.assertTrue(clip.startswith(f"Absolverdle #{info['puzzleNo']} · 5 letters · 2/6\n"), repr(clip[:60]))
         self.assertEqual(len(clip.split("\n")), 3)
-        # Save image downloads a custom result PNG.
+        # Save image downloads a custom result PNG (demo site only; hidden inside Discord).
         with page.expect_download(timeout=8000) as dl:
             page.click("#saveImageBtn")
         self.assertEqual(dl.value.suggested_filename, f"absolverdle-{info['puzzleNo']}-5letters.png")
         page.wait_for_timeout(250)
-        # Primary -> Free play (5 letters).
+        # Closing the result popup lets the player review the board/guesses; View result reopens it.
+        page.click("#closeResultBtn")
+        page.wait_for_timeout(300)
+        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 10)  # two 5-letter rows
+        self.assertEqual(page.locator(".row-active").count(), 0)
+        self.assertTrue(page.locator("#showResultBtn").is_visible())
+        self.assertIn("Result hidden", page.inner_text("#messageBar"))
+        page.keyboard.type("xx")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 10)
+        page.click("#showResultBtn")
+        page.wait_for_timeout(300)
+        self.assertIn("result-overlay", page.locator("#resultPanel").get_attribute("class"))
+        self.assertNotIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        # Primary action on a finished Daily opens the Stats tab.
         page.click("#playAgainBtn")
-        page.wait_for_selector("#resultPanel.hidden", state="attached", timeout=3000)
-        page.wait_for_timeout(350)
-        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
-        self.assertEqual(page.locator(".tile").count(), 30)
-        self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
-        # Switch to 6 letters while in Free play: still Free play, 36 tiles, accepts dictionary guess.
+        page.wait_for_timeout(250)
+        self.assertTrue(page.locator("#statsTab").is_visible())
+        self.assertTrue(page.locator("#tabStatsBtn").evaluate("el => el.classList.contains('active')"))
+        page.click("#statsBackBtn")
+        page.wait_for_timeout(250)
+        # Switch to 6 letters from the finished 5-letter Daily: fresh 6-letter Daily.
         page.click('#lengthToggle button[data-length="6"]')
-        page.wait_for_timeout(350)
-        self.assertEqual(page.locator(".tile").count(), 36)
-        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
-        self.type_guess(page, "abacus")
-        self.assertIn("Guess 2 of 6", page.inner_text("#messageBar"))
-        # Daily 6 letters: fresh round; win it.
-        page.click("#dailyModeBtn")
         page.wait_for_timeout(450)
         self.assertEqual(page.locator(".tile").count(), 36)
         self.assertIn("Daily #", page.inner_text("#dailyModeBtn"))
-        self.assertIn("Daily stats · 6 letters", page.inner_text("#sideStats .card-title"))
         self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        stats6 = self.stats_values(page)
+        self.assertEqual(" ".join(stats6["title"].split()), "Daily stats · 6 letters")
+        self.assertEqual(stats6["values"], ["0", "0", "0", "0"])
         page.keyboard.type("abduct", delay=5)
         page.keyboard.press("Enter")
         page.wait_for_selector(".keyboard:not(.is-locked)", timeout=4000)
@@ -707,7 +776,9 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
         self.assertIn("6 letters", page.inner_text(".result-kicker").lower())
-        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
+        stats6win = self.stats_values(page)
+        self.assertEqual(stats6win["values"], ["1", "100", "1", "1"])
+        self.assertEqual(stats6win["dist"], ["0", "1", "0", "0", "0", "0"])  # abduct + answer = 2 guesses
         # Archive dialog: 25 past puzzles (newest first), switch length tab, play an older 6L puzzle.
         page.click("#archiveModeBtn")
         page.wait_for_selector("#archiveDialog[open]", timeout=3000)
@@ -734,43 +805,87 @@ class BrowserTests(unittest.TestCase):
         self.assertIn("archive #", page.inner_text(".result-kicker").lower())
         self.assertEqual(page.locator("#playAgainBtn").inner_text().strip(), "Back to today")
         # Archive win must not change daily 6-letter stats.
-        self.assertEqual([page.locator("#sideStats .stat-value").nth(i).inner_text() for i in range(4)], ["1", "100", "1", "1"])
+        stats6after = self.stats_values(page)
+        self.assertEqual(stats6after["values"], ["1", "100", "1", "1"])
+        self.assertEqual(stats6after["dist"], ["0", "1", "0", "0", "0", "0"])
         # Back to today -> today's 6L Daily result overlay again.
         page.click("#playAgainBtn")
         page.wait_for_timeout(500)
         self.assertTrue(page.locator("#dailyModeBtn").evaluate("el => el.classList.contains('active')"))
         self.assertNotIn("hidden", page.locator("#resultPanel").get_attribute("class"))
         self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
-        # Reload: prefs + stats + records persist (view = daily 6L finished).
+        # Reload: prefs + stats + records persist (view = daily 6L finished result visible again).
         page.reload(wait_until="networkidle")
         page.wait_for_selector("#app:not(.hidden)", timeout=8000)
-        page.wait_for_timeout(350)
+        page.wait_for_timeout(500)
         self.assertEqual(page.locator(".tile").count(), 36)
         self.assertTrue(page.locator("#dailyModeBtn").evaluate("el => el.classList.contains('active')"))
         self.assertIn("Normal", page.inner_text("#difficultyBtn"))
+        self.assertIn("hidden", page.locator("#freeModeBtn").get_attribute("class"))
         self.assertIn(f"daily #{info['puzzleNo']}", page.inner_text(".result-kicker").lower())
         profile = page.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest'))")
         self.assertEqual(profile["games"][f"daily:5:{info['puzzleNo']}"]["guesses"], ["adieu", a5])
         self.assertEqual(profile["games"][f"daily:6:{info['puzzleNo']-2}"]["status"], "won")
         self.assertEqual(profile["stats"]["5"]["wins"], 1)
         self.assertEqual(profile["stats"]["6"]["wins"], 1)
-        # Free play round completed via Give up then Play again starts a new free round.
-        page.click("#playAgainBtn")  # -> Free play 6 letters
-        page.wait_for_timeout(450)
+        self.assertEqual(messages, [])
+
+    def test_free_play_easter_egg_kkkkk(self):
+        page, messages = self.open_page()
+        info = self.answers(page)
+        self.assertFalse(page.locator("#freeModeBtn").is_visible())
+        self.assertIn("hidden", page.locator("#freeModeBtn").get_attribute("class"))
+        # Type KKKKK and press Enter: unlocks and opens Free play without using a guess.
+        page.keyboard.type("kkkkk", delay=8)
+        self.assertEqual([t for t in page.locator(".row-active .tile").all_inner_texts()], ["K", "K", "K", "K", "K"])
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(700)
+        self.assertIn("Easter egg", page.inner_text("#messageBar"))
+        self.assertTrue(page.locator("#freeModeBtn").is_visible())
         self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
-        # Resumes the active Free play 6L round (which already used "abacus").
+        self.assertEqual(page.evaluate("localStorage.getItem('absolverdle.freeplay.unlocked.v1')"), "1")
         self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
-        self.assertIn("Guess 2 of 6", page.inner_text("#messageBar"))
+        self.assertEqual(page.locator(".tile").count(), 30)
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 0)
+        profile = page.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest'))")
+        daily_key = f"daily:5:{info['puzzleNo']}"
+        self.assertEqual(profile["games"][daily_key]["guesses"], [])  # kkkkk was not submitted as a guess
+        self.assertEqual(profile["games"]["free:5"]["status"], "playing")
+        self.assertEqual(profile["prefs"]["mode"], "free")
+        self.assertEqual(profile["stats"]["5"]["played"], 0)
+        # Free play round: give up -> Play again starts a fresh random Free play round.
         page.click("#giveUpBtn")
         page.wait_for_selector("#confirmDialog[open]", timeout=2000)
-        self.assertIn("Archive and Free play", page.inner_text("#confirmText"))
         page.click("#confirmGiveUpBtn")
         page.wait_for_selector("#resultPanel:not(.hidden)", timeout=3000)
         page.wait_for_timeout(250)
+        self.assertIn("free", page.inner_text(".result-kicker").lower())
         self.assertEqual(page.locator("#playAgainBtn").inner_text().strip(), "Play again")
         page.click("#playAgainBtn")
         page.wait_for_timeout(500)
-        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class").split())
+        self.assertIn("hidden", page.locator("#resultPanel").get_attribute("class"))
+        self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
+        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
+        profile = page.evaluate("JSON.parse(localStorage.getItem('absolverdle.profile.v3.guest'))")
+        self.assertEqual(profile["games"]["free:5"]["status"], "playing")
+        self.assertEqual(profile["stats"]["5"]["played"], 0)  # free play never affects daily stats
+        # Back to Daily: the original Daily round is untouched (no guesses used).
+        page.click("#dailyModeBtn")
+        page.wait_for_timeout(450)
+        self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 0)
+        self.assertEqual(page.locator("#dailyModeBtn").get_attribute("class").split(), ["seg-btn", "active"])
+        # Unlock persists across reloads; Free play button stays visible.
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#app:not(.hidden)", timeout=8000)
+        page.wait_for_timeout(350)
+        self.assertTrue(page.locator("#freeModeBtn").is_visible())
+        self.assertTrue(page.locator("#dailyModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.assertEqual(page.evaluate("[...document.querySelectorAll('.tile')].filter(t => t.textContent).length"), 0)
+        page.click("#freeModeBtn")
+        page.wait_for_timeout(450)
+        self.assertTrue(page.locator("#freeModeBtn").evaluate("el => el.classList.contains('active')"))
+        self.assertEqual(page.locator(".tile").count(), 30)
         self.assertIn("Guess 1 of 6", page.inner_text("#messageBar"))
         self.assertEqual(messages, [])
 
@@ -873,26 +988,120 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(game_errors, [])
         self.assertEqual(messages, [])
 
+    def test_auto_share_posts_generated_result_once(self):
+        page, messages = self.open_page(permissions=["clipboard-read", "clipboard-write"])
+        webhook = "https://discord.com/api/webhooks/123456789012345678/faketoken"
+        posts = []
+
+        def handle_webhook(route):
+            request = route.request
+            posts.append({"url": request.url, "method": request.method, "body": request.post_data_buffer or b""})
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"id": "999", "channel_id": "1"}))
+
+        page.route("https://discord.com/api/webhooks/**", handle_webhook)
+        info = self.answers(page)
+        # A locally saved webhook allows the auto-share flow to be tested from the demo site.
+        page.evaluate("(url) => localStorage.setItem('absolverdle.group.webhook.v1', url)", webhook)
+        page.wait_for_timeout(300)
+        self.assertEqual(len(posts), 0)
+        # Auto-share is on by default in the Group results dialog.
+        page.click("#groupBtn")
+        page.wait_for_selector("#groupDialog[open]", timeout=3000)
+        self.assertTrue(page.locator("#autoShareToggle").is_checked())
+        page.click("#groupDialog [data-close-dialog]")
+        page.wait_for_timeout(200)
+        # Finish today's 5-letter Daily: one wrong curated guess + the answer.
+        wrong = page.evaluate(
+            """async (ans) => { const { WORDS } = await import('/static/wordlists.js'); return WORDS['5'].map(w => w.word).find(w => w !== ans); }""",
+            info["a5"],
+        )
+        self.type_guess(page, wrong)
+        self.assertEqual(len(posts), 0)
+        self.type_guess(page, info["a5"])
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#resultShareNote') && !document.querySelector('#resultShareNote').classList.contains('hidden')", timeout=8000)
+        page.wait_for_timeout(250)
+        self.assertEqual(len(posts), 1)
+        post = posts[0]
+        self.assertEqual(post["method"], "POST")
+        self.assertIn("wait=true", post["url"])
+        self.assertIn("with_components=true", post["url"])
+        raw_bytes = post["body"]
+        raw = raw_bytes.decode("latin-1")
+        match = re.search(rb'name="payload_json"\r\n\r\n(\{.*?\})\r\n--', raw_bytes, re.S)
+        self.assertIsNotNone(match, raw[:400])
+        payload = json.loads(match.group(1).decode("utf-8"))
+        self.assertIn("**Absolverdle No. ", payload["content"])
+        self.assertIn("5 letters**", payload["content"])
+        self.assertIn("🥳 2/6: @Guest", payload["content"])
+        self.assertEqual(payload["embeds"][0]["image"]["url"], "attachment://absolverdle-result.png")
+        self.assertEqual(payload["components"][0]["components"][0]["label"], "Play now!")
+        self.assertEqual(payload["components"][0]["components"][0]["url"], "https://discord.com/activities/1586276836936261735")
+        self.assertEqual(payload["allowed_mentions"], {"parse": []})
+        self.assertIn('name="files[0]"', raw)
+        self.assertIn('filename="absolverdle-result.png"', raw)
+        self.assertTrue(post["body"].startswith(b"--") and b"\x89PNG\r\n\x1a\n" in post["body"])
+        self.assertIn("shared to discord automatically", page.inner_text("#resultShareNote").lower())
+        posted_key = f"daily:5:{info['puzzleNo']}"
+        self.assertIn(posted_key, json.loads(page.evaluate("localStorage.getItem('absolverdle.autoshare.posted.v1')")))
+        # Reloading the finished Daily must not post the result a second time.
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#app:not(.hidden)", timeout=8000)
+        page.wait_for_timeout(1700)
+        self.assertEqual(len(posts), 1)
+        # Turning auto-share off prevents the 6-letter Daily from posting too.
+        page.click("#groupBtn")
+        page.wait_for_selector("#groupDialog[open]", timeout=3000)
+        page.wait_for_timeout(200)
+        page.uncheck("#autoShareToggle")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.evaluate("localStorage.getItem('absolverdle.autoshare.enabled.v1')"), "0")
+        page.click("#groupDialog [data-close-dialog]")
+        page.wait_for_timeout(200)
+        page.click('#lengthToggle button[data-length="6"]')
+        page.wait_for_timeout(450)
+        self.type_guess(page, info["a6"])
+        page.wait_for_selector("#resultPanel:not(.hidden)", timeout=5000)
+        page.wait_for_timeout(1500)
+        self.assertEqual(len(posts), 1)
+        self.assertTrue(page.locator("#resultShareNote").evaluate("el => el.classList.contains('hidden')"))
+        self.assertEqual(messages, [])
+
     def test_responsive_layouts(self):
-        for width, height in ((1180, 760), (980, 680), (1024, 600), (800, 600), (390, 844), (360, 740)):
+        for width, height in ((1180, 760), (1170, 600), (980, 680), (800, 600), (768, 1024), (390, 844), (360, 740), (320, 568)):
             with self.subTest(size=f"{width}x{height}"):
                 page, messages = self.open_page(viewport={"width": width, "height": height})
                 def metrics():
                     return page.evaluate(
                         """() => {
                           const kb = document.querySelector('#keyboard').getBoundingClientRect();
+                          const htmlBg = getComputedStyle(document.documentElement).backgroundImage;
+                          const tabs = document.querySelector('.view-tabs').getBoundingClientRect();
+                          const brand = document.querySelector('.brand').getBoundingClientRect();
+                          const right = document.querySelector('.topbar-right').getBoundingClientRect();
                           return { iw: innerWidth, ih: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
                             kbBottom: Math.round(kb.bottom), tiles: document.querySelectorAll('.tile').length,
+                            tabsInTopbar: tabs.top >= 0 && tabs.bottom <= 62, tabsGapL: Math.round(tabs.left - brand.right), tabsGapR: Math.round(right.left - tabs.right),
+                            htmlTexture: htmlBg.includes('pattern-triangles.webp'), bodyBg: getComputedStyle(document.body).backgroundColor,
+                            playVisible: !!document.querySelector('#playPanel') && !document.querySelector('#playPanel').classList.contains('hidden'),
+                            statsHidden: document.querySelector('#statsTab').classList.contains('hidden'),
                             modeButtons: [...document.querySelectorAll('.mode-bar button')].map(b => b.textContent.trim()) };
                         }"""
                     )
                 m = metrics()
+                self.assertTrue(m["htmlTexture"], m)
+                self.assertEqual(m["bodyBg"], "rgba(0, 0, 0, 0)", m)
+                self.assertTrue(m["tabsInTopbar"], m)
+                self.assertGreaterEqual(m["tabsGapL"], 0, m)
+                self.assertGreaterEqual(m["tabsGapR"], 0, m)
+                self.assertTrue(m["playVisible"] and m["statsHidden"], m)
                 self.assertLessEqual(m["sw"], m["iw"], m)
                 self.assertLessEqual(m["sh"], m["ih"] + 1, m)
                 self.assertLessEqual(m["kbBottom"], m["ih"], m)
                 self.assertEqual(m["tiles"], 30)
-                for label in ("5", "6", "Daily", "Free", "Archive", "Normal"):
+                for label in ("5", "6", "Daily", "Archive", "Normal"):
                     self.assertTrue(any(label in text for text in m["modeButtons"]), (label, m["modeButtons"]))
+                self.assertIn("hidden", page.locator("#freeModeBtn").get_attribute("class"))  # Free play is easter-egg only
                 # 6-letter mode fits too.
                 page.click('#lengthToggle button[data-length="6"]')
                 page.wait_for_timeout(400)
@@ -900,8 +1109,8 @@ class BrowserTests(unittest.TestCase):
                 self.assertEqual(m6["tiles"], 36)
                 self.assertLessEqual(m6["sw"], m6["iw"], m6)
                 self.assertLessEqual(m6["sh"], m6["ih"] + 1, m6)
-                # Archive view (uses compact tile/key sizes at short heights).
-                if height <= 700:
+                # Archive view (uses compact tile/key sizes at short heights on wider screens).
+                if height <= 700 and width >= 800:
                     page.click("#archiveModeBtn")
                     page.wait_for_selector("#archiveDialog[open]", timeout=3000)
                     page.wait_for_timeout(200)
@@ -910,11 +1119,35 @@ class BrowserTests(unittest.TestCase):
                     ma = metrics()
                     self.assertLessEqual(ma["sh"], ma["ih"], ma)
                     self.assertLessEqual(ma["sw"], ma["iw"], ma)
+                # Stats tab: board is hidden, stats are readable, nothing overflows horizontally,
+                # and typing on the Stats tab does not reach the hidden board.
+                page.click("#tabStatsBtn")
+                page.wait_for_timeout(250)
+                st = page.evaluate(
+                    """() => { const htmlBg = getComputedStyle(document.documentElement).backgroundImage;
+                      return { statsVisible: !document.querySelector('#statsTab').classList.contains('hidden'),
+                        playHidden: document.querySelector('#playPanel').classList.contains('hidden'),
+                        sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight,
+                        statValues: document.querySelectorAll('#statsBody .stat-value').length,
+                        title: document.querySelector('#statsBody .card-title').innerText.replace(/\\n/g, ' '),
+                        htmlTexture: htmlBg.includes('pattern-triangles.webp') }; }"""
+                )
+                self.assertTrue(st["statsVisible"] and st["playHidden"] and st["htmlTexture"], st)
+                self.assertEqual(st["statValues"], 4)
+                self.assertIn("6 letters", st["title"])
+                self.assertLessEqual(st["sw"], st["iw"], st)
+                page.keyboard.type("zz")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("document.querySelector('#board').querySelectorAll('.tile[data-state=\"filled\"]').length"), 0)
+                page.click("#statsBackBtn")
+                page.wait_for_timeout(250)
+                self.assertTrue(page.locator("#playPanel").is_visible())
                 self.assertEqual(messages, [])
         # Studio at phone width must not overflow horizontally.
         page, messages = self.open_page(viewport={"width": 390, "height": 844}, url_path="/studio.html")
         self.assertEqual(page.locator("#labArchiveSize").inner_text(), "25 past puzzles")
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.assertIn("pattern-triangles.webp", page.evaluate("getComputedStyle(document.documentElement).backgroundImage"))
         self.assertEqual(messages, [])
 
 
