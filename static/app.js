@@ -196,7 +196,8 @@ function loadConfig() {
   }
   const dailyStart = normalizeDateKey(String(raw.DAILY_START_DATE || "").trim()) || DEFAULT_DAILY_START_DATE;
   const webhook = String(raw.GROUP_WEBHOOK_URL || "").trim();
-  const botApiUrl = normalizeBotApiUrl(raw.BOT_API_URL);
+  const botApiMeta = document.querySelector('meta[name="absolverdle-bot-api"]');
+  const botApiUrl = normalizeBotApiUrl(raw.BOT_API_URL) || normalizeBotApiUrl(botApiMeta && botApiMeta.content);
   const botInstallUrl = normalizeInstallUrl(raw.BOT_INSTALL_URL, clientId);
   return {
     client_id: clientId,
