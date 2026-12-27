@@ -41,7 +41,7 @@ import {
   describeShareError,
   guildShareSummary,
   BOT_UNCONFIGURED_MESSAGE,
-} from "./bot-api.js?v=20261226-bot5";
+} from "./bot-api.js?v=20261226-bot6";
 
 /* Absolverdle Discord Activity frontend - fully static, zero-server.
  * - Inside Discord: Embedded App SDK + OAuth2 PKCE; the authorization code is
@@ -904,7 +904,7 @@ function renderResult() {
   const serverShareKey = botConfigured() && isTodayDaily(game) ? botShareKeyFor(game) : "";
   const serverAlreadyShared = Boolean(serverShareKey && botSharePosted()[serverShareKey]);
   const shareServerButton = serverShareKey
-    ? `<button class="btn btn-secondary" type="button" id="shareServerBtn"${state.botSharing ? " disabled" : ""}>${serverAlreadyShared ? ICONS.refresh : ICONS.share}<span>${state.botSharing ? "Sharing…" : serverAlreadyShared ? "Update shared result" : "Share to this server"}</span></button>`
+    ? `<button class="btn btn-secondary" type="button" id="shareServerBtn"${state.botSharing ? " disabled" : ""}>${ICONS.share}<span>${state.botSharing ? "Sharing…" : serverAlreadyShared ? "Share again" : "Share to this server"}</span></button>`
     : "";
 
   panel.innerHTML = `

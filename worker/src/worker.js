@@ -423,48 +423,15 @@ async function shareResultToDiscord(env, { guild, user, today, length, validated
     env,
   });
 
-  const existing = await env.DB.prepare("SELECT * FROM messages WHERE guild_id = ? AND puzzle_no = ? AND length = ?")
-    .bind(guild.guild_id, today.puzzleNo, length)
-    .first();
-
-  let messageId = null;
-  let edited = false;
-  if (existing && String(existing.channel_id) === String(guild.channel_id)) {
-    const res = await sendOrEditMessage(env, {
-      method: "PATCH",
-      channelId: guild.channel_id,
-      messageId: existing.message_id,
-      payload,
-      png: cardPng,
-    });
-    if (res.ok && res.data && res.data.id) {
-      messageId = String(res.data.id);
-      edited = true;
-    } else if (!isUnknownMessage(res)) {
-      throw discordErrorFrom(res, "Could not update the results message.");
-    } else {
-      messageId = null;
-    }
-  } else if (existing) {
-    // The admin moved the results channel. Remove the stale message best-effort.
-    try {
-      await discordFetch(env, `/channels/${existing.channel_id}/messages/${existing.message_id}`, { method: "DELETE", auth: "bot" });
-    } catch {
-      /* deleting the old message is best-effort; a missing message must not block sharing */
-    }
-  }
-
-  if (!messageId) {
-    const res = await sendOrEditMessage(env, {
-      method: "POST",
-      channelId: guild.channel_id,
-      payload,
-      png: cardPng,
-    });
-    if (!res.ok || !res.data || !res.data.id) throw discordErrorFrom(res, "Could not post the results message.");
-    messageId = String(res.data.id);
-    edited = false;
-  }
+  const res = await sendOrEditMessage(env, {
+    method: "POST",
+    channelId: guild.channel_id,
+    payload,
+    png: cardPng,
+  });
+  if (!res.ok || !res.data || !res.data.id) throw discordErrorFrom(res, "Could not post the results message.");
+  const messageId = String(res.data.id);
+  const edited = false;
 
   await env.DB.prepare(
     `INSERT INTO messages (guild_id, puzzle_no, length, channel_id, message_id, updated_at)

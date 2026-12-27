@@ -495,19 +495,21 @@ test("guild status, preferences, and result share flow are per guild and idempot
     assert.equal(post1.payload.embeds[0].image.url, "attachment://absolverdle-result.png");
     assert.ok(post1.rawBytes > 500, "result PNG attachment looks missing");
 
-    // Same player shares again (e.g. after switching lengths/returning) -> edits the same message.
+    // Another player shares -> a new results message is posted (older messages stay in the channel).
     const again = await call(env, "POST", "https://bot.example/api/result", {
       token: "user-token-2",
       body: { guild_id: "111111111111111111", length: 5, puzzle_no: today.puzzleNo, guesses: ["zzzzz", "yyyyy", "xxxxx", "wwwww", "vvvvv", "uuuuu"] },
     });
     assert.equal(again.res.status, 200, JSON.stringify(again.data));
-    assert.equal(again.data.edited, true);
-    assert.equal(again.data.message_id, firstMessageId);
+    assert.equal(again.data.edited, false);
+    assert.notEqual(again.data.message_id, firstMessageId);
     assert.equal(again.data.players_count, 2);
-    const patch = discord.requests.find((r) => r.method === "PATCH" && r.path === `/api/v10/channels/333333333333333333/messages/${firstMessageId}`);
-    assert.ok(patch, "PATCH existing group message missing");
-    assert.equal(patch.payload.content.includes("<@100000000000000001>"), true);
-    assert.equal(patch.payload.content.includes("<@100000000000000002>"), true);
+    const posts = discord.requests.filter((r) => r.method === "POST" && r.path === "/api/v10/channels/333333333333333333/messages");
+    assert.equal(posts.length, 2);
+    const post2 = posts[1];
+    assert.equal(post2.payload.content.includes("<@100000000000000001>"), true);
+    assert.equal(post2.payload.content.includes("<@100000000000000002>"), true);
+    assert.equal(discord.requests.some((r) => r.method === "PATCH"), false);
 
     // Bravo also finishes 6-letter for the same server -> separate message/board for 6 letters.
     const answer6 = dailyEntry(6, today.puzzleNo).word;
@@ -603,20 +605,21 @@ test("Discord permission errors return a friendly 502 with detail", async () => 
     assert.equal(res.data.discord_status, 403);
     assert.match(res.data.error, /Send Messages, Embed Links and Attach Files/);
 
-    // A failed message edit that hits "Unknown Message" recreates the message.
+    // After a permission failure, later shares each post a fresh results message.
     discord.failPostStatus = null;
     const again = await call(env, "POST", "https://bot.example/api/result", {
       token: "user-token-2",
       body: { guild_id: "111111111111111111", length: 5, puzzle_no: today.puzzleNo, guesses: [dailyEntry(5, today.puzzleNo).word] },
     });
     assert.equal(again.res.status, 200, JSON.stringify(again.data));
-    for (const m of discord.messages.values()) discord.messages.delete(m.id);
-    const recreated = await call(env, "POST", "https://bot.example/api/result", {
+    assert.equal(again.data.edited, false);
+    const next = await call(env, "POST", "https://bot.example/api/result", {
       token: "user-token-2",
       body: { guild_id: "111111111111111111", length: 5, puzzle_no: today.puzzleNo, guesses: ["zzzzz"] },
     });
-    assert.equal(recreated.res.status, 200, JSON.stringify(recreated.data));
-    assert.equal(recreated.data.edited, false);
+    assert.equal(next.res.status, 200, JSON.stringify(next.data));
+    assert.notEqual(next.data.message_id, again.data.message_id);
+    assert.equal(next.data.edited, false);
   } finally {
     await discord.close();
   }

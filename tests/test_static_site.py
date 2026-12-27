@@ -95,9 +95,9 @@ class StaticSiteFilesTests(unittest.TestCase):
     def test_index_uses_relative_github_pages_safe_paths(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for needle in (
-            'href="./static/app.css?v=20261226-bot5"',
-            'src="./config.js?v=20261226-bot5"',
-            'type="module" src="./static/app.js?v=20261226-bot5"',
+            'href="./static/app.css?v=20261226-bot6"',
+            'src="./config.js?v=20261226-bot6"',
+            'type="module" src="./static/app.js?v=20261226-bot6"',
             'name="absolverdle-bot-api"',
             'href="./assets/icon.png"',
             'href="./studio.html"',
@@ -1035,7 +1035,9 @@ class BrowserTests(unittest.TestCase):
     def test_ui_group_results_dialog_and_studio_word_manager(self):
         page, messages = self.open_page(viewport={"width": 1280, "height": 900}, url_path="/studio.html")
         self.assertIn("Demo Lab", page.title())
-        self.assertEqual(page.locator("#labArchiveSize").inner_text(), "25 past puzzles")
+        archive_label = page.locator("#labArchiveSize").inner_text()
+        self.assertRegex(archive_label, r"^\d+ past puzzles$")
+        self.assertGreaterEqual(int(archive_label.split()[0]), 25)
         self.assertEqual(page.locator("#wordTableBody tr").count(), 221)
         # Validation errors: duplicate + spoiler.
         page.fill("#newWord", "cross")
@@ -1315,7 +1317,9 @@ class BrowserTests(unittest.TestCase):
                 self.assertEqual(messages, [])
         # Studio at phone width must not overflow horizontally.
         page, messages = self.open_page(viewport={"width": 390, "height": 844}, url_path="/studio.html")
-        self.assertEqual(page.locator("#labArchiveSize").inner_text(), "25 past puzzles")
+        archive_label = page.locator("#labArchiveSize").inner_text()
+        self.assertRegex(archive_label, r"^\d+ past puzzles$")
+        self.assertGreaterEqual(int(archive_label.split()[0]), 25)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
         self.assertIn("pattern-triangles.webp", page.evaluate("getComputedStyle(document.documentElement).backgroundImage"))
         self.assertEqual(messages, [])

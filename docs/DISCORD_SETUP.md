@@ -28,7 +28,7 @@ Repo: **https://github.com/CharlieDontCode/Absolverdle**
 | Custom result image | ✅ Canvas-generated PNG: single-player auto-share card (896×864) and 3-player demo card; **Save image**/download buttons appear on the standalone demo only (hidden in Discord, where downloads don't work) |
 | Automatic result sharing | ✅ With a webhook URL (`GROUP_WEBHOOK_URL` or saved locally), finishing today's Daily auto-posts the player mention + score + generated PNG + **Play now!** link button (once per Daily, toggle in Group results) |
 | “Play now!” button + group result post | ⚠️ Static webhook snapshot: posts a generated PNG + link button; toggle off with **Auto-share my Daily result** |
-| Per-server `✔ APP` bot group message | ✅ Serverless bot backend in `worker/` (Cloudflare Worker + D1) — `/absolverdle channel #results`, manual **Share to this server** + opt-in auto-share (default off), one shared message per server/puzzle/length with server-rendered PNG, mentions and server streak; see section 4.2 |
+| Per-server `✔ APP` bot group message | ✅ Serverless bot backend in `worker/` (Cloudflare Worker + D1) — `/absolverdle channel #results`, manual **Share to this server** + opt-in auto-share (default off), a new results message every time a player shares, with uploaded PNG, mentions and server streak; see section 4.2 |
 
 ### Live demo site vs. Discord Activity
 
@@ -255,9 +255,9 @@ message, players and streak.
 - It stores each player's latest Daily result in D1. The Activity renders the
   3-player Wordle-style PNG group card locally with the app's own Canvas renderer
   (Baloo 2 font + current Discord avatars) and uploads it with the result. The
-  Worker validates the PNG signature and size, then posts or edits **one message
-  per server + puzzle + length** in that server's configured channel with the bot
-  token. Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
+  Worker validates the PNG signature and size, then posts a **new results message every time a player shares** in that
+  server's configured channel with the bot token (older result posts stay in the
+  channel). Only sharing players are mentioned; `allowed_mentions.parse` stays empty.
   No image rendering runs on the Worker, so it stays comfortably within the
   Cloudflare Workers Free plan's CPU limit.
 - No bot token or client secret is in the static site. Only `DISCORD_BOT_TOKEN` is a Worker/GitHub Actions secret. The Discord **Public Key** (`DISCORD_PUBLIC_KEY`) and **D1 database ID** are committed in `worker/wrangler.toml` (both are public identifiers, not secrets). `config.js` holds only the public Worker URL (`BOT_API_URL`) and optional install URL (`BOT_INSTALL_URL`).
@@ -361,6 +361,6 @@ On the live demo site (`https://charliedontcode.github.io/Absolverdle/`):
 
 11. **Deploy:** the **Deploy Absolverdle bot** workflow succeeds, `GET <BOT_PUBLIC_URL>/health` returns `{"ok":true,"service":"absolverdle-bot",...}`, and `BOT_API_URL` in `config.js` matches that URL.
 12. **Slash commands:** in a test server run `/absolverdle channel #absolverdle-results`; pick a regular text/announcement channel, never a voice channel. `/absolverdle status` shows the channel; a non-admin gets a permission error; `/absolverdle disable` turns sharing off.
-13. **Per-server share:** launch Absolverdle from Server A, finish today's Daily, press **Share to this server**. Exactly one message with the bot's `APP` identity, rendered PNG, mention and **Play now!** button should appear in Server A's configured channel. A second player sharing the same puzzle updates/edits the same message in Server A. Server B's channel must stay untouched.
-14. **Own accord / opt-in:** **Share to this server** works without enabling auto-share. Auto-share is off by default; when enabled in Group results, finishing today's Daily shares automatically, and turning it off stops automatic sharing. Reloading does not create duplicate messages.
-15. **Unconfigured server / DM:** launching in a server with no configured channel hides the manual share button and explains that an admin must run `/absolverdle channel #results`; `/absolverdle data-delete` clears the server's data and its tracked messages.
+13. **Per-server share:** launch Absolverdle from Server A, finish today's Daily, press **Share to this server**. A new results message with the bot's `APP` identity, rendered PNG, mention and **Play now!** button should appear in Server A's configured channel. A second share (another player or pressing **Share again**) posts another new message at the bottom of the channel in Server A without editing the previous message. Server B's channel must stay untouched.
+14. **Own accord / opt-in:** **Share to this server** works without enabling auto-share. Auto-share is off by default; when enabled in Group results, finishing today's Daily shares automatically, and turning it off stops automatic sharing. Auto-share posts once per Daily per browser; pressing **Share again** always posts a new message.
+15. **Unconfigured server / DM:** pressing **Share to this server** in a server with no configured channel explains that an admin must run `/absolverdle channel #results`; launching outside a server (DM) doesn't show server sharing; `/absolverdle data-delete` clears the server's data and its tracked messages.
